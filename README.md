@@ -1,15 +1,15 @@
 # Emmac storefront
 
-A Next.js storefront for Emmac, the Kenyan beauty and cosmetics shop. The design uses warm cream, rose pink, and cocoa with original editorial imagery. It connects to the Go REST API with TanStack Query; no GraphQL is used.
+A Next.js App Router storefront for Emmac, the Kenyan beauty and cosmetics shop. Bun manages dependencies and runs the development and production scripts. The design uses warm cream, rose pink, and cocoa with original editorial imagery. It connects to the Go REST API with TanStack Query; no GraphQL is used.
 
 ## Run locally
 
-Requires Node.js 20.9 or later. Start the Go API on port 4000, then:
+Requires Bun 1.4 or later. Start the Go API on port 4000, then:
 
 ```sh
 cp .env.example .env.local
-npm ci
-npm run dev
+bun install --frozen-lockfile
+bun dev
 ```
 
 Open `http://localhost:3000`. Set `API_BASE_URL` to the Go API origin ending in `/api/v1`. If Go `API_KEYS` is enabled, set `EMMAC_API_KEY` in `.env.local`. This key stays server-side. Set `NEXT_PUBLIC_SITE_URL` to the public storefront origin before deployment so canonical URLs, the sitemap, and structured data use the right address. The Go API's `CORS_ORIGIN` does not need the storefront when requests use the Next.js proxy.
@@ -36,7 +36,7 @@ The Go API's local Daraja credentials are production credentials. Setting its `M
 ## Checks
 
 ```sh
-npm run typecheck
-npm run lint
-npm run build
+bun run typecheck
+bun run lint
+bun run build
 ```
