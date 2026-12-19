@@ -1,0 +1,42 @@
+# Emmac storefront
+
+A Next.js storefront for Emmac, the Kenyan beauty and cosmetics shop. The design uses warm cream, rose pink, and cocoa with original editorial imagery. It connects to the Go REST API with TanStack Query; no GraphQL is used.
+
+## Run locally
+
+Requires Node.js 20.9 or later. Start the Go API on port 4000, then:
+
+```sh
+cp .env.example .env.local
+npm ci
+npm run dev
+```
+
+Open `http://localhost:3000`. Set `API_BASE_URL` to the Go API origin ending in `/api/v1`. If Go `API_KEYS` is enabled, set `EMMAC_API_KEY` in `.env.local`. This key stays server-side. Set `NEXT_PUBLIC_SITE_URL` to the public storefront origin before deployment so canonical URLs, the sitemap, and structured data use the right address. The Go API's `CORS_ORIGIN` does not need the storefront when requests use the Next.js proxy.
+
+The homepage and explanatory pages can render while the Go API is offline. Product listings, bag actions, sign-in, and checkout need the API and MongoDB running. Add real products, categories, brands, and images through the Go admin API.
+
+## Structure
+
+- `src/app`: routes, metadata, sitemap, robots, REST proxy, and session handlers.
+- `src/components`: reusable store UI and TanStack Query provider.
+- `src/lib`: REST types, client, server fetcher, formatting, and site settings.
+- `public/images`: original Emmac editorial images.
+
+## Search visibility
+
+The storefront renders catalogue and product information on the server. It includes canonical metadata, Open Graph fields, `Organization`, `WebSite`, `ItemList`, `Product`, and FAQ structured data, plus `robots.txt` and a product sitemap. Its copy answers practical Kenya-specific delivery, payment, and order questions. Private shopping pages are excluded from crawling. Review legal and operational wording before launch and replace `NEXT_PUBLIC_SITE_URL` with the real domain.
+
+## Checkout
+
+The Next.js server routes forward only storefront REST paths to Go. API keys and access/refresh tokens stay in HTTP-only cookies or on the server. A guest cart is stored with an HTTP-only cart cookie and merged when the buyer signs in. A checkout attempt reuses its `Idempotency-Key` until the API returns an order. The order page polls while M-Pesa is pending and offers a manual verification button.
+
+The Go API's local Daraja credentials are production credentials. Setting its `MPESA_CALLBACK_BASE_URL` and placing a real M-Pesa order can charge a buyer. No live charge is made by this project setup.
+
+## Checks
+
+```sh
+npm run typecheck
+npm run lint
+npm run build
+```
