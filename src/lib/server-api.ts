@@ -7,7 +7,9 @@ export async function getPublic<T>(path: string): Promise<T | null> {
       next: { revalidate: 60 },
     });
     if (!response.ok) return null;
-    const result = await response.json() as ApiEnvelope<T>;
+    const result = (await response.json()) as ApiEnvelope<T>;
     return result.success ? result.data : null;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }

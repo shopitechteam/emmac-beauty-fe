@@ -33,6 +33,12 @@ The Next.js server routes forward only storefront REST paths to Go. API keys and
 
 The Go API's local Daraja credentials are production credentials. Setting its `MPESA_CALLBACK_BASE_URL` and placing a real M-Pesa order can charge a buyer. No live charge is made by this project setup.
 
+## Formatting on save
+
+Open this repository in VS Code or Cursor and install the recommended Prettier and ESLint extensions. The committed `.vscode/settings.json` formats supported files when saved and applies auto-fixable ESLint rules on save. Install dependencies first with `bun install --frozen-lockfile` so the extensions use the project-local tools.
+
+You can also run `bun run format`, `bun run format:check`, and `bun run lint:fix` from the terminal.
+
 ## Checks
 
 ```sh

@@ -1,0 +1,8 @@
+node_modules
+.next
+.env
+.env.local
+bun.lock
+next-env.d.ts
+public/images
+*.tsbuildinfo

@@ -1,18 +1,26 @@
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 const base = (process.env.API_BASE_URL || "http://localhost:4000/api/v1").replace(/\/$/, "");
-const allowed = /^(products(?:\/[a-z0-9-]+)?|categories(?:\/tree|\/[a-z0-9-]+)?|brands(?:\/[a-z0-9-]+)?|delivery-options|cart(?:\/items(?:\/[a-z0-9]+)?|\/merge)?|orders(?:\/[A-Za-z0-9-]+(?:\/payment\/verify|\/cancel)?)?)$/;
+const allowed =
+  /^(products(?:\/[a-z0-9-]+)?|categories(?:\/tree|\/[a-z0-9-]+)?|brands(?:\/[a-z0-9-]+)?|delivery-options|cart(?:\/items(?:\/[a-z0-9]+)?|\/merge)?|orders(?:\/[A-Za-z0-9-]+(?:\/payment\/verify|\/cancel)?)?)$/;
 async function proxy(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   const { path } = await context.params;
   const route = path.join("/");
-  if (!allowed.test(route)) return NextResponse.json({ success: false, error: { code: "NOT_FOUND", message: "Route not found" } }, { status: 404 });
+  if (!allowed.test(route))
+    return NextResponse.json(
+      { success: false, error: { code: "NOT_FOUND", message: "Route not found" } },
+      { status: 404 },
+    );
   const jar = await cookies();
   const headers = new Headers();
   if (process.env.EMMAC_API_KEY) headers.set("X-API-Key", process.env.EMMAC_API_KEY);
-  if (jar.get("emmac_access")?.value) headers.set("Authorization", `Bearer ${jar.get("emmac_access")!.value}`);
+  if (jar.get("emmac_access")?.value)
+    headers.set("Authorization", `Bearer ${jar.get("emmac_access")!.value}`);
   if (jar.get("emmac_cart")?.value) headers.set("X-Cart-Token", jar.get("emmac_cart")!.value);
-  if (request.headers.get("content-type")) headers.set("Content-Type", request.headers.get("content-type")!);
-  if (request.headers.get("idempotency-key")) headers.set("Idempotency-Key", request.headers.get("idempotency-key")!);
+  if (request.headers.get("content-type"))
+    headers.set("Content-Type", request.headers.get("content-type")!);
+  if (request.headers.get("idempotency-key"))
+    headers.set("Idempotency-Key", request.headers.get("idempotency-key")!);
   const url = `${base}/${route}${request.nextUrl.search}`;
   const body = ["GET", "HEAD"].includes(request.method) ? undefined : await request.text();
   try {
@@ -20,7 +28,15 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
     let renewedTokens: { accessToken: string; refreshToken: string } | undefined;
     const refresh = jar.get("emmac_refresh")?.value;
     if (upstream.status === 401 && refresh) {
-      const renewed = await fetch(`${base}/auth/refresh`, { method: "POST", headers: { "Content-Type": "application/json", ...(process.env.EMMAC_API_KEY ? { "X-API-Key": process.env.EMMAC_API_KEY } : {}) }, body: JSON.stringify({ refreshToken: refresh }), cache: "no-store" });
+      const renewed = await fetch(`${base}/auth/refresh`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(process.env.EMMAC_API_KEY ? { "X-API-Key": process.env.EMMAC_API_KEY } : {}),
+        },
+        body: JSON.stringify({ refreshToken: refresh }),
+        cache: "no-store",
+      });
       if (renewed.ok) {
         const value = await renewed.json();
         if (value.success && value.data?.tokens) {
@@ -30,15 +46,44 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
         }
       }
     }
-    const response = new NextResponse(await upstream.text(), { status: upstream.status, headers: { "Content-Type": upstream.headers.get("content-type") || "application/json" } });
+    const response = new NextResponse(await upstream.text(), {
+      status: upstream.status,
+      headers: { "Content-Type": upstream.headers.get("content-type") || "application/json" },
+    });
     if (renewedTokens) {
-      const cookie = { httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", path: "/" };
+      const cookie = {
+        httpOnly: true,
+        sameSite: "lax" as const,
+        secure: process.env.NODE_ENV === "production",
+        path: "/",
+      };
       response.cookies.set("emmac_access", renewedTokens.accessToken, { ...cookie, maxAge: 900 });
-      response.cookies.set("emmac_refresh", renewedTokens.refreshToken, { ...cookie, maxAge: 60 * 60 * 24 * 30 });
+      response.cookies.set("emmac_refresh", renewedTokens.refreshToken, {
+        ...cookie,
+        maxAge: 60 * 60 * 24 * 30,
+      });
     }
     const cartToken = upstream.headers.get("X-Cart-Token");
-    if (cartToken) response.cookies.set("emmac_cart", cartToken, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", maxAge: 60 * 60 * 24 * 30, path: "/" });
+    if (cartToken)
+      response.cookies.set("emmac_cart", cartToken, {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+        maxAge: 60 * 60 * 24 * 30,
+        path: "/",
+      });
     return response;
-  } catch { return NextResponse.json({ success: false, error: { code: "API_UNAVAILABLE", message: "The store is temporarily unavailable. Please try again." } }, { status: 503 }); }
+  } catch {
+    return NextResponse.json(
+      {
+        success: false,
+        error: {
+          code: "API_UNAVAILABLE",
+          message: "The store is temporarily unavailable. Please try again.",
+        },
+      },
+      { status: 503 },
+    );
+  }
 }
 export { proxy as GET, proxy as POST, proxy as PATCH, proxy as DELETE };
