@@ -1,109 +1,51 @@
-"use client";
-
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
-import { useEffect, useState } from "react";
-
-const slides = [
-  {
-    eyebrow: "Skin, hair & beauty",
-    title: "Your beauty, delivered.",
-    description: "Find skincare, makeup and little everyday luxuries that feel entirely your own.",
-    image: "/images/skin-shelf.webp",
-    alt: "Skincare products arranged on a warm peach background",
-    href: "/shop",
-    cta: "Shop all beauty",
-  },
-  {
-    eyebrow: "The Emmac edit",
-    title: "Make room for colour.",
-    description: "Discover the finishing touches that make a routine feel like yours.",
-    image: "/images/makeup.jpg",
-    alt: "Makeup palette and brushes",
-    href: "/shop?category=makeup",
-    cta: "Explore makeup",
-  },
-  {
-    eyebrow: "Everyday rituals",
-    title: "A little time for you.",
-    description: "The cleansers, creams and thoughtful essentials you will reach for again.",
-    image: "/images/skincare.jpg",
-    alt: "Skincare bottles and serum",
-    href: "/shop?category=skincare",
-    cta: "Explore skincare",
-  },
-];
+import { ArrowRight } from "lucide-react";
 
 export function HomeHero() {
-  const [current, setCurrent] = useState(0);
-  const slide = slides[current];
-
-  useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const timer = window.setInterval(
-      () => setCurrent((index) => (index + 1) % slides.length),
-      6000,
-    );
-    return () => window.clearInterval(timer);
-  }, []);
-
-  const move = (direction: number) =>
-    setCurrent((index) => (index + direction + slides.length) % slides.length);
-
   return (
     <section
-      className="home-hero"
-      aria-label="Featured beauty collections"
-      aria-roledescription="carousel"
+      className="grid overflow-hidden rounded-2xl border border-emmac-line bg-[#f8e3df] lg:min-h-[470px] lg:grid-cols-[52%_48%]"
+      aria-labelledby="home-heading"
     >
-      <div className="home-hero-copy" key={slide.title}>
-        <span className="eyebrow">{slide.eyebrow}</span>
-        <h1>{slide.title}</h1>
-        <p>{slide.description}</p>
-        <div className="home-hero-actions">
-          <Link href={slide.href} className="button button-dark">
-            {slide.cta} <ArrowRight size={17} />
+      <div className="flex flex-col justify-center px-6 py-9 sm:px-10 sm:py-12 lg:px-14 lg:py-14">
+        <p className="text-xs font-bold uppercase tracking-[0.18em] text-emmac-rose">
+          Emmac · Beauty shopping in Kenya
+        </p>
+        <h1
+          id="home-heading"
+          className="mt-4 max-w-[610px] font-emmac-display text-[clamp(2.6rem,4.4vw,4.6rem)] leading-[1.06] tracking-[-0.045em] text-emmac-berry"
+        >
+          Your beauty essentials, delivered across Kenya.
+        </h1>
+        <p className="mt-5 max-w-[490px] text-base leading-relaxed text-emmac-ink sm:text-lg">
+          Shop skincare, makeup and everyday favourites. See prices in KES, choose your delivery
+          option and pay at checkout.
+        </p>
+        <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
+          <Link
+            href="/shop"
+            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-emmac-berry px-6 py-3 text-sm font-bold text-white transition-colors hover:bg-emmac-rose focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emmac-berry"
+          >
+            Shop all beauty <ArrowRight size={18} aria-hidden="true" />
           </Link>
-          <Link href="/shop?sort=featured" className="home-text-link">
-            Explore the edit
+          <Link
+            href="#how-it-works"
+            className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-emmac-berry underline decoration-emmac-pink underline-offset-4 hover:text-emmac-rose"
+          >
+            How ordering works
           </Link>
-        </div>
-        <div className="home-hero-bottom">
-          <div className="home-hero-dots" aria-label="Choose a slide">
-            {slides.map((item, index) => (
-              <button
-                key={item.title}
-                type="button"
-                onClick={() => setCurrent(index)}
-                aria-label={`Show slide ${index + 1}`}
-                aria-current={index === current ? "true" : undefined}
-              />
-            ))}
-          </div>
-          <div className="home-hero-arrows">
-            <button type="button" onClick={() => move(-1)} aria-label="Previous slide">
-              <ChevronLeft size={18} />
-            </button>
-            <button type="button" onClick={() => move(1)} aria-label="Next slide">
-              <ChevronRight size={18} />
-            </button>
-          </div>
         </div>
       </div>
-      <div className="home-hero-image">
-        {slides.map((item, index) => (
-          <Image
-            key={item.image}
-            src={item.image}
-            alt={index === current ? item.alt : ""}
-            fill
-            priority={index === 0}
-            sizes="(max-width: 800px) 100vw, 52vw"
-            className={index === current ? "is-active" : ""}
-            aria-hidden={index !== current}
-          />
-        ))}
+      <div className="relative min-h-[250px] bg-[#f2d2cb] sm:min-h-[340px] lg:min-h-[470px]">
+        <Image
+          src="/images/home-hero.jpg"
+          alt="Smiling woman holding up a bottle of perfume"
+          fill
+          priority
+          sizes="(max-width: 1023px) 100vw, 48vw"
+          className="object-cover object-[52%_center]"
+        />
       </div>
     </section>
   );

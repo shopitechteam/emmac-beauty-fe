@@ -17,8 +17,8 @@ const questions = [
     a: "Yes, when M-Pesa checkout is available. Enter your M-Pesa phone number at checkout and complete the prompt on your phone. Your order page will show when payment is confirmed.",
   },
   {
-    q: "Can I pay when my order arrives?",
-    a: "Cash on delivery is available as a checkout option. The available delivery and payment choices appear before you place your order.",
+    q: "Can I pay in cash?",
+    a: "Delivered orders are paid with M-Pesa. If you pick up from our shop in Nyahururu, you can pay by M-Pesa or cash when you collect.",
   },
   {
     q: "How do I check my order?",

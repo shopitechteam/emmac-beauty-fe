@@ -1,6 +1,7 @@
 "use client";
 import Image from "next/image";
 import Link from "next/link";
+import { useState } from "react";
 import { useParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -10,14 +11,16 @@ import {
   Clock3,
   MapPin,
   PackageCheck,
-  RefreshCcw,
   Truck,
+  XCircle,
 } from "lucide-react";
 import { apiRequest } from "@/lib/client-api";
 import { money } from "@/lib/site";
 import type { Order } from "@/lib/types";
+import { PaymentActivity, PaymentStatus, paymentPollInterval } from "@/components/order-payment";
 
 function heading(order: Order) {
+  if (order.payment.status === "failed") return "Your payment was not completed";
   if (order.status === "cancelled") return "This order was cancelled";
   if (order.payment.method === "mpesa" && order.payment.status === "pending")
     return "Confirm your M-Pesa payment";
@@ -27,9 +30,19 @@ function heading(order: Order) {
   if (order.payment.method === "cod") return "Your order is placed";
   return "Your payment is confirmed";
 }
+function HeaderIcon({ order }: { order: Order }) {
+  if (order.payment.status === "failed") return <XCircle size={30} />;
+  const settled = order.payment.method === "cod" || order.payment.status === "paid";
+  return order.status !== "cancelled" && settled ? (
+    <CheckCircle2 size={30} />
+  ) : (
+    <Clock3 size={30} />
+  );
+}
 export default function OrderPage() {
   const { reference } = useParams<{ reference: string }>();
   const client = useQueryClient();
+  const [cancelOpen, setCancelOpen] = useState(false);
   const {
     data: order,
     isPending,
@@ -37,10 +50,7 @@ export default function OrderPage() {
   } = useQuery({
     queryKey: ["order", reference],
     queryFn: () => apiRequest<Order>(`orders/${encodeURIComponent(reference)}`),
-    refetchInterval: (query) =>
-      query.state.data?.payment.method === "mpesa" && query.state.data?.payment.status === "pending"
-        ? 15000
-        : false,
+    refetchInterval: (query) => paymentPollInterval(query.state.data),
   });
   const verify = useMutation({
     mutationFn: () =>
@@ -49,6 +59,20 @@ export default function OrderPage() {
       }),
     onSuccess: (data) => client.setQueryData(["order", reference], data),
   });
+  const cancel = useMutation({
+    mutationFn: () =>
+      apiRequest<Order>(`orders/${encodeURIComponent(reference)}/cancel`, {
+        method: "POST",
+        body: JSON.stringify({ reason: "Cancelled by customer" }),
+      }),
+    onSuccess: (data) => {
+      client.setQueryData(["order", reference], data);
+      client.invalidateQueries({ queryKey: ["my-orders"] });
+      setCancelOpen(false);
+    },
+  });
+  const canCancel =
+    order?.payment.method === "cod" && ["pending", "processing"].includes(order.status);
   const active =
     order?.status === "delivered"
       ? 3
@@ -72,43 +96,25 @@ export default function OrderPage() {
         <>
           <div className="order-confirm-header">
             <span className="order-confirm-icon">
-              {order.status === "cancelled" ? <Clock3 size={30} /> : <CheckCircle2 size={30} />}
+              <HeaderIcon order={order} />
             </span>
             <span className="eyebrow">Emmac order {order.reference}</span>
             <h1>{heading(order)}</h1>
             <p>
-              {order.payment.method === "cod"
-                ? "You can pay when your order arrives."
-                : order.payment.status === "pending"
-                  ? "Complete the M-Pesa prompt on your phone to confirm payment."
-                  : "We will keep you updated as your order progresses."}
+              {order.status === "cancelled"
+                ? order.cancellationReason || "This order will not be delivered."
+                : order.payment.method === "cod"
+                  ? "Pay by M-Pesa or cash when you collect your order at our shop."
+                  : order.payment.status === "pending"
+                    ? "Complete the M-Pesa prompt on your phone to confirm payment."
+                    : "We will keep you updated as your order progresses."}
             </p>
           </div>
-          {order.payment.method === "mpesa" && order.payment.status === "pending" && (
-            <div className="order-payment-prompt">
-              <div>
-                <strong>Waiting for M-Pesa confirmation</strong>
-                <p>
-                  Approve the prompt on your phone. This page checks automatically, or you can check
-                  now.
-                </p>
-              </div>
-              <button
-                type="button"
-                className="button button-outline"
-                disabled={verify.isPending}
-                onClick={() => verify.mutate()}
-              >
-                <RefreshCcw size={17} /> {verify.isPending ? "Checking..." : "Check payment"}
-              </button>
-            </div>
-          )}
-          {order.payment.status === "needs_review" && (
-            <p className="order-payment-prompt">
-              We could not confirm this payment automatically. Please keep your M-Pesa message while
-              our team checks it.
-            </p>
-          )}
+          <PaymentStatus
+            order={order}
+            checking={verify.isPending}
+            onCheck={() => verify.mutate()}
+          />
           {verify.isError && (
             <p role="alert" className="form-error">
               {verify.error.message}
@@ -142,6 +148,50 @@ export default function OrderPage() {
                   </ol>
                 </section>
               )}
+              {canCancel && (
+                <section className="flow-panel">
+                  <h2>Need to cancel?</h2>
+                  <p className="mt-2 text-sm text-emmac-muted">
+                    You can cancel this pay-at-the-shop order before you collect it.
+                  </p>
+                  {!cancelOpen ? (
+                    <button
+                      type="button"
+                      onClick={() => setCancelOpen(true)}
+                      className="mt-4 text-sm font-semibold text-red-700 underline underline-offset-4"
+                    >
+                      Cancel order
+                    </button>
+                  ) : (
+                    <div className="mt-4 rounded-lg bg-red-50 p-4 text-sm text-red-800">
+                      <p>Cancel order {order.reference}? Any reserved stock will be released.</p>
+                      {cancel.isError && (
+                        <p role="alert" className="mt-2">
+                          {cancel.error.message}
+                        </p>
+                      )}
+                      <div className="mt-3 flex flex-wrap gap-4">
+                        <button
+                          type="button"
+                          onClick={() => setCancelOpen(false)}
+                          className="font-semibold underline"
+                        >
+                          Keep order
+                        </button>
+                        <button
+                          type="button"
+                          disabled={cancel.isPending}
+                          onClick={() => cancel.mutate()}
+                          className="font-bold disabled:opacity-50"
+                        >
+                          {cancel.isPending ? "Cancelling..." : "Yes, cancel order"}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </section>
+              )}
+              <PaymentActivity order={order} />
               <section className="flow-panel order-details">
                 <h2>
                   <MapPin size={20} /> Delivery details

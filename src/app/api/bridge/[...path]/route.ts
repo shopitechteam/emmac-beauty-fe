@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 const base = (process.env.API_BASE_URL || "http://localhost:4000/api/v1").replace(/\/$/, "");
 const allowed =
-  /^(products(?:\/[a-z0-9-]+)?|categories(?:\/tree|\/[a-z0-9-]+)?|brands(?:\/[a-z0-9-]+)?|delivery-options|cart(?:\/items(?:\/[a-z0-9]+)?|\/merge)?|orders(?:\/[A-Za-z0-9-]+(?:\/payment\/verify|\/cancel)?)?)$/;
+  /^(reviews(?:\/product\/[a-f0-9]{24}(?:\/(?:stats|eligibility))?|\/[a-f0-9]{24}\/(?:like|dislike))?|uploads\/reviews\/sign|products(?:\/[a-z0-9-]+)?|categories(?:\/tree|\/[a-z0-9-]+)?|brands(?:\/[a-z0-9-]+)?|delivery-options|cart(?:\/items(?:\/[a-z0-9]+)?|\/merge)?|orders(?:\/[A-Za-z0-9-]+(?:\/payment\/verify|\/cancel)?)?|auth(?:\/me|\/password|\/addresses(?:\/[a-f0-9]{24})?))$/;
 async function proxy(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   const { path } = await context.params;
   const route = path.join("/");

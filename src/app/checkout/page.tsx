@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import {
@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { apiRequest, getSession, ApiError } from "@/lib/client-api";
 import { money } from "@/lib/site";
-import type { Cart, DeliveryOption, Order } from "@/lib/types";
+import type { AccountUser, Cart, DeliveryOption, Order, SavedAddress } from "@/lib/types";
 
 type Step = "delivery" | "payment" | "review";
 const steps: { id: Step; label: string }[] = [
@@ -26,6 +26,7 @@ const steps: { id: Step; label: string }[] = [
 ];
 
 export default function CheckoutPage() {
+  const client = useQueryClient();
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
   const [step, setStep] = useState<Step>("delivery");
@@ -36,7 +37,7 @@ export default function CheckoutPage() {
   } = useQuery({ queryKey: ["cart"], queryFn: () => apiRequest<Cart>("cart") });
   const { data: me, isPending: checkingAccount } = useQuery({
     queryKey: ["me"],
-    queryFn: () => getSession<{ id: string; email: string }>(),
+    queryFn: () => getSession<AccountUser>(),
     retry: false,
   });
   const {
@@ -47,8 +48,14 @@ export default function CheckoutPage() {
     queryKey: ["delivery-options"],
     queryFn: () => apiRequest<{ options: DeliveryOption[] }>("delivery-options"),
   });
+  const { data: savedAddresses } = useQuery({
+    queryKey: ["addresses"],
+    queryFn: () => apiRequest<SavedAddress[]>("auth/addresses"),
+    enabled: Boolean(me?.id),
+  });
+  const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
   const [option, setOption] = useState("");
-  const [method, setMethod] = useState<"mpesa" | "cod">("mpesa");
+  const [chosenMethod, setMethod] = useState<"mpesa" | "cod">("mpesa");
   const [address, setAddress] = useState({
     firstName: "",
     lastName: "",
@@ -57,8 +64,31 @@ export default function CheckoutPage() {
     town: "",
     county: "Nairobi",
   });
-  const [mpesaPhone, setMpesaPhone] = useState("");
-  const isNairobi = ["nairobi", "nairobi city"].includes(address.county.trim().toLowerCase());
+  const [mpesaPhone, setMpesaPhone] = useState<string | null>(null);
+  const selectedSaved =
+    selectedAddressId === "new"
+      ? undefined
+      : savedAddresses?.find((item) => item.id === selectedAddressId) ||
+        savedAddresses?.find((item) => item.isDefault) ||
+        savedAddresses?.[0];
+  const deliveryAddress = selectedSaved
+    ? {
+        firstName: selectedSaved.firstName,
+        lastName: selectedSaved.lastName,
+        phone: selectedSaved.phone,
+        addressLine: selectedSaved.addressLine,
+        town: selectedSaved.town,
+        county: selectedSaved.county,
+      }
+    : address;
+  const paymentPhone = mpesaPhone ?? deliveryAddress.phone;
+  const updateAddress = (field: keyof typeof address, value: string) => {
+    setAddress({ ...deliveryAddress, [field]: value });
+    setSelectedAddressId("new");
+  };
+  const isNairobi = ["nairobi", "nairobi city"].includes(
+    deliveryAddress.county.trim().toLowerCase(),
+  );
   const options =
     delivery?.options.filter((item) => isNairobi || !item.id.startsWith("nairobi-")) ?? [];
   const optionId =
@@ -67,6 +97,9 @@ export default function CheckoutPage() {
     options[0]?.id ||
     "";
   const selected = options.find((item) => item.id === optionId);
+  // Paying in person happens at the shop counter, so delivered orders are M-Pesa only.
+  const isPickup = optionId === "pickup";
+  const method = isPickup ? chosenMethod : "mpesa";
   const deliveryFee = selected ? ((cart?.totals.subtotal ?? 0) >= 1500 ? 0 : selected.price) : 0;
   const grandTotal = (cart?.totals.subtotal ?? 0) + deliveryFee;
   const currentIndex = steps.findIndex((item) => item.id === step);
@@ -82,14 +115,15 @@ export default function CheckoutPage() {
         headers: { "Idempotency-Key": key },
         body: JSON.stringify({
           deliveryOptionId: optionId,
-          address,
+          address: deliveryAddress,
           paymentMethod: method,
-          mpesaPhone: method === "mpesa" ? mpesaPhone : undefined,
+          mpesaPhone: method === "mpesa" ? paymentPhone : undefined,
         }),
       });
     },
     onSuccess: (data) => {
       sessionStorage.removeItem("emmac_checkout_key");
+      client.invalidateQueries({ queryKey: ["cart"] });
       router.push(`/orders/${data.order.reference}`);
     },
   });
@@ -176,6 +210,57 @@ export default function CheckoutPage() {
             >
               {step === "delivery" && (
                 <>
+                  {savedAddresses && savedAddresses.length > 0 && (
+                    <section className="flow-panel">
+                      <h2>
+                        <MapPin size={22} /> Saved addresses
+                      </h2>
+                      <p className="mb-4 text-sm text-emmac-muted">
+                        Choose a saved address or enter another one below.
+                      </p>
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        {savedAddresses.map((item) => (
+                          <button
+                            type="button"
+                            key={item.id}
+                            onClick={() => {
+                              setSelectedAddressId(item.id);
+                              setMpesaPhone(null);
+                            }}
+                            aria-pressed={selectedSaved?.id === item.id}
+                            className={`rounded-lg border p-3 text-left text-sm ${selectedSaved?.id === item.id ? "border-emmac-rose bg-emmac-pale" : "border-emmac-line bg-white hover:border-emmac-pink"}`}
+                          >
+                            <strong className="block text-emmac-ink">
+                              {item.label}
+                              {item.isDefault ? " · Default" : ""}
+                            </strong>
+                            <span className="mt-1 block text-xs text-emmac-muted">
+                              {item.addressLine}, {item.town}, {item.county}
+                            </span>
+                          </button>
+                        ))}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedAddressId("new");
+                            setAddress({
+                              firstName: "",
+                              lastName: "",
+                              phone: "",
+                              addressLine: "",
+                              town: "",
+                              county: "Nairobi",
+                            });
+                            setMpesaPhone(null);
+                          }}
+                          aria-pressed={selectedAddressId === "new"}
+                          className={`rounded-lg border p-3 text-left text-sm font-semibold ${selectedAddressId === "new" ? "border-emmac-rose bg-emmac-pale text-emmac-berry" : "border-emmac-line bg-white text-emmac-rose hover:border-emmac-pink"}`}
+                        >
+                          Use another address
+                        </button>
+                      </div>
+                    </section>
+                  )}
                   <section className="flow-panel">
                     <h2>
                       <MapPin size={22} /> Contact details
@@ -187,10 +272,8 @@ export default function CheckoutPage() {
                           required
                           autoComplete="given-name"
                           placeholder="e.g. Amina"
-                          value={address.firstName}
-                          onChange={(event) =>
-                            setAddress({ ...address, firstName: event.target.value })
-                          }
+                          value={deliveryAddress.firstName}
+                          onChange={(event) => updateAddress("firstName", event.target.value)}
                         />
                       </label>
                       <label>
@@ -199,10 +282,8 @@ export default function CheckoutPage() {
                           required
                           autoComplete="family-name"
                           placeholder="e.g. Kariuki"
-                          value={address.lastName}
-                          onChange={(event) =>
-                            setAddress({ ...address, lastName: event.target.value })
-                          }
+                          value={deliveryAddress.lastName}
+                          onChange={(event) => updateAddress("lastName", event.target.value)}
                         />
                       </label>
                     </div>
@@ -216,8 +297,8 @@ export default function CheckoutPage() {
                         pattern="([+]254|254|0)[17][0-9]{8}"
                         title="Enter a Kenyan mobile number such as 0712345678"
                         placeholder="0712345678"
-                        value={address.phone}
-                        onChange={(event) => setAddress({ ...address, phone: event.target.value })}
+                        value={deliveryAddress.phone}
+                        onChange={(event) => updateAddress("phone", event.target.value)}
                       />
                     </label>
                   </section>
@@ -231,10 +312,8 @@ export default function CheckoutPage() {
                         required
                         autoComplete="street-address"
                         placeholder="e.g. Lavington, Nairobi West"
-                        value={address.addressLine}
-                        onChange={(event) =>
-                          setAddress({ ...address, addressLine: event.target.value })
-                        }
+                        value={deliveryAddress.addressLine}
+                        onChange={(event) => updateAddress("addressLine", event.target.value)}
                       />
                     </label>
                     <div className="two-fields">
@@ -243,8 +322,8 @@ export default function CheckoutPage() {
                         <input
                           required
                           autoComplete="address-level2"
-                          value={address.town}
-                          onChange={(event) => setAddress({ ...address, town: event.target.value })}
+                          value={deliveryAddress.town}
+                          onChange={(event) => updateAddress("town", event.target.value)}
                         />
                       </label>
                       <label>
@@ -252,10 +331,8 @@ export default function CheckoutPage() {
                         <input
                           required
                           autoComplete="address-level1"
-                          value={address.county}
-                          onChange={(event) =>
-                            setAddress({ ...address, county: event.target.value })
-                          }
+                          value={deliveryAddress.county}
+                          onChange={(event) => updateAddress("county", event.target.value)}
                         />
                       </label>
                     </div>
@@ -311,10 +388,11 @@ export default function CheckoutPage() {
                         <small>Get an STK prompt on your phone</small>
                       </span>
                     </label>
-                    <label className="flow-payment-card">
+                    <label className={`flow-payment-card${isPickup ? "" : " is-disabled"}`}>
                       <input
                         type="radio"
                         name="payment"
+                        disabled={!isPickup}
                         checked={method === "cod"}
                         onChange={() => {
                           setMethod("cod");
@@ -322,8 +400,12 @@ export default function CheckoutPage() {
                         }}
                       />
                       <span>
-                        <strong>Cash on delivery</strong>
-                        <small>Pay when your order arrives</small>
+                        <strong>Pay at the shop</strong>
+                        <small>
+                          {isPickup
+                            ? "Pay by M-Pesa or cash when you collect your order"
+                            : "Only for pickup. Delivered orders are paid by M-Pesa"}
+                        </small>
                       </span>
                     </label>
                   </div>
@@ -343,7 +425,7 @@ export default function CheckoutPage() {
                           pattern="([+]254|254|0)[17][0-9]{8}"
                           title="Enter a Kenyan mobile number such as 0712345678"
                           placeholder="0712345678"
-                          value={mpesaPhone}
+                          value={paymentPhone}
                           onChange={(event) => setMpesaPhone(event.target.value)}
                         />
                       </label>
@@ -362,10 +444,12 @@ export default function CheckoutPage() {
                       </button>
                     </div>
                     <p>
-                      {address.firstName} {address.lastName} · {address.phone}
+                      {deliveryAddress.firstName} {deliveryAddress.lastName} ·{" "}
+                      {deliveryAddress.phone}
                     </p>
                     <p>
-                      {address.addressLine}, {address.town}, {address.county}
+                      {deliveryAddress.addressLine}, {deliveryAddress.town},{" "}
+                      {deliveryAddress.county}
                     </p>
                     <p>
                       {selected?.label} · {selected?.eta}
@@ -378,7 +462,11 @@ export default function CheckoutPage() {
                         Edit
                       </button>
                     </div>
-                    <p>{method === "mpesa" ? `M-Pesa · ${mpesaPhone}` : "Cash on delivery"}</p>
+                    <p>
+                      {method === "mpesa"
+                        ? `M-Pesa · ${paymentPhone}`
+                        : "Pay at the shop when you collect"}
+                    </p>
                   </section>
                   <section className="flow-panel">
                     <h2>Items in your order</h2>
@@ -396,7 +484,9 @@ export default function CheckoutPage() {
               {checkout.isError && (
                 <p role="alert" className="form-error">
                   {checkout.error instanceof ApiError && checkout.error.status === 503
-                    ? "M-Pesa is unavailable right now. Choose cash on delivery or try again later."
+                    ? isPickup
+                      ? "M-Pesa is unavailable right now. Choose pay at the shop or try again later."
+                      : "M-Pesa is unavailable right now. Please try again later, or choose pickup and pay at the shop."
                     : checkout.error.message}
                 </p>
               )}

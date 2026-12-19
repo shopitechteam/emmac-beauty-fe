@@ -1,5 +1,7 @@
 export type ApiEnvelope<T> =
   { success: true; data: T } | { success: false; error: { code: string; message: string } };
+export type StockState = "in" | "low" | "out" | "onRequest";
+
 export type ProductCard = {
   id: string;
   name: string;
@@ -9,9 +11,14 @@ export type ProductCard = {
   minPrice: number;
   compareAtPrice?: number;
   inStock: boolean;
-  stockState?: string;
+  stockState?: StockState;
   isFeatured?: boolean;
   variantCount?: number;
+  categoryId?: string;
+  ratingAverage?: number;
+  reviewCount?: number;
+  isOnSale?: boolean;
+  discountPercent?: number;
 };
 export type Variant = {
   id: string;
@@ -19,6 +26,7 @@ export type Variant = {
   price: number;
   compareAtPrice: number;
   stock: number;
+  stockState?: StockState;
   isActive: boolean;
   isOnRequest: boolean;
   imageUrls: string[];
@@ -39,12 +47,66 @@ export type Category = {
   slug: string;
   imageUrl?: string;
   description?: string;
+  parentId?: string | null;
+  level?: number;
+};
+export type CatalogFacets = {
+  total: number;
+  categories: Array<{
+    id: string;
+    name: string;
+    slug: string;
+    parentId?: string;
+    level: number;
+    count: number;
+  }>;
+  brands: Array<{ name: string; slug: string; count: number }>;
+  price: { min: number; max: number };
+  counts: { inStock: number; onSale: number; reviewed: number };
 };
 export type Brand = { id: string; name: string; slug: string; logoUrl?: string };
 export type Page<T> = {
   items: T[];
   meta: { page: number; limit: number; total: number; pages: number; hasNextPage: boolean };
 };
+export type Review = {
+  id: string;
+  productId: string;
+  userId: string;
+  rating: number;
+  comment: string;
+  verifiedPurchase: boolean;
+  images: string[];
+  videos: string[];
+  likeCount: number;
+  dislikeCount: number;
+  userHasLiked: boolean;
+  userHasDisliked: boolean;
+  replies: Array<{
+    id: string;
+    comment: string;
+    userType: string;
+    createdAt: string;
+    user: { name: string };
+  }>;
+  user: { name: string; picture?: string };
+  status: string;
+  createdAt: string;
+};
+export type ReviewStats = {
+  productId: string;
+  averageRating: number;
+  totalReviews: number;
+  oneStar: number;
+  twoStars: number;
+  threeStars: number;
+  fourStars: number;
+  fiveStars: number;
+  verifiedCount: number;
+  withPhotos: number;
+  recommendPercent: number;
+};
+export type ReviewEligibility = { canReview: boolean; reason: string; hasPurchased: boolean };
 export type CartLine = {
   id: string;
   productId: string;
@@ -56,7 +118,9 @@ export type CartLine = {
   unitPrice: number;
   quantity: number;
   lineTotal: number;
+  /** What can still be bought; the bag itself holds no stock. */
   availableStock: number;
+  isOnRequest?: boolean;
   issues: string[];
   attributes: Array<{ name?: string; value?: string }>;
 };
@@ -81,14 +145,41 @@ export type DeliveryOption = {
   eta: string;
   isPickup: boolean;
 };
+export type PaymentEvent = {
+  type: "prompt_sent" | "prompt_failed" | "paid" | "failed" | "needs_review" | "receipt" | string;
+  at: string;
+  message: string;
+};
+export type OrderPayment = {
+  method: string;
+  status: "pending" | "paid" | "failed" | "needs_review" | string;
+  phone?: string;
+  receipt?: string;
+  paidAt?: string | null;
+  promptedAt?: string | null;
+  failureReason?: string;
+  /** Why a payment is under review: unconfirmed, push_unknown, mismatch or late. */
+  reviewKind?: string;
+  events?: PaymentEvent[];
+};
 export type Order = {
   id: string;
   reference: string;
   status: string;
-  items: Array<{ id: string; name: string; imageUrl: string; quantity: number; lineTotal: number }>;
+  items: Array<{
+    id: string;
+    productId: string;
+    variantId: string;
+    name: string;
+    imageUrl: string;
+    quantity: number;
+    lineTotal: number;
+  }>;
   totals: { subtotal: number; deliveryFee: number; total: number };
-  payment: { method: string; status: string; receipt?: string; failureReason?: string };
+  payment: OrderPayment;
   delivery: { label: string; address: Record<string, string> };
+  cancelledAt?: string | null;
+  cancellationReason?: string;
   createdAt: string;
 };
 export type OrderSummary = {
@@ -96,11 +187,31 @@ export type OrderSummary = {
   reference: string;
   status: string;
   paymentStatus: string;
+  paymentMethod: string;
   total: number;
   itemCount: number;
   createdAt: string;
 };
+export type SavedAddress = {
+  id: string;
+  label: string;
+  firstName: string;
+  lastName: string;
+  phone: string;
+  addressLine: string;
+  town: string;
+  county: string;
+  isDefault: boolean;
+};
+export type AccountUser = {
+  id: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  phone: string;
+  createdAt: string;
+};
 export type AuthData = {
-  user: { id: string; email: string; firstName: string };
+  user: AccountUser;
   tokens: { accessToken: string; refreshToken: string };
 };

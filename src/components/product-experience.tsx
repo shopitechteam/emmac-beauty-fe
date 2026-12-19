@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowRight,
   Check,
@@ -14,13 +14,35 @@ import {
   Play,
   ShieldCheck,
   ShoppingBag,
+  Share2,
+  Star,
+  Truck,
   Zap,
 } from "lucide-react";
 import { useRef, useState } from "react";
 import { apiRequest } from "@/lib/client-api";
 import { money } from "@/lib/site";
-import type { Cart, Product, ProductCard, Variant } from "@/lib/types";
+import { flyToBag } from "@/lib/fly-to-bag";
+import type {
+  Cart,
+  Page,
+  Product,
+  ProductCard,
+  Review,
+  ReviewStats,
+  StockState,
+  Variant,
+} from "@/lib/types";
 import { ProductCard as RelatedCard } from "@/components/product-card";
+import { ProductReviews } from "@/components/product-reviews";
+import { PdpStockBadge } from "@/components/pdp-stock-badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 function variantLabel(variant: Variant) {
   return (
@@ -33,10 +55,16 @@ function variantLabel(variant: Variant) {
 
 export function ProductExperience({
   product,
+  descriptionHtml,
   related,
+  reviews,
+  reviewStats,
 }: {
   product: Product;
+  descriptionHtml: string;
   related: ProductCard[];
+  reviews: Page<Review> | null;
+  reviewStats: ReviewStats | null;
 }) {
   const router = useRouter();
   const client = useQueryClient();
@@ -50,9 +78,18 @@ export function ProductExperience({
   );
   const [quantity, setQuantity] = useState(1);
   const [currentImage, setCurrentImage] = useState(0);
-  const [added, setAdded] = useState(false);
+  const [shareFeedback, setShareFeedback] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
+  const galleryStage = useRef<HTMLDivElement>(null);
   const selected = variants.find((variant) => variant.id === selectedId);
+  const { data: cart, isPending: cartPending } = useQuery({
+    queryKey: ["cart"],
+    queryFn: () => apiRequest<Cart>("cart"),
+  });
+  const existingLine = cart?.lines.find(
+    (line) => line.productId === product.id && line.variantId === selectedId,
+  );
+  const isInBag = Boolean(existingLine);
   const images = Array.from(
     new Set(
       [
@@ -83,25 +120,49 @@ export function ProductExperience({
         : Object.entries(spec).map(([key, value]) => ({ id: `${index}-${key}`, key, value })),
     ) ?? [];
   const available = !!selected && (selected.isOnRequest || selected.stock >= quantity);
+  const stockState: StockState =
+    selected?.stockState ??
+    (selected?.stock && selected.stock > 0 ? "in" : selected?.isOnRequest ? "onRequest" : "out");
   const compare =
     selected?.compareAtPrice && selected.compareAtPrice > selected.price
       ? selected.compareAtPrice
       : undefined;
+  const savingPercent = compare && selected ? Math.round((1 - selected.price / compare) * 100) : 0;
   const add = useMutation({
-    mutationFn: (destination: "bag" | "checkout") =>
+    mutationFn: ({ destination }: { destination: "bag" | "checkout"; source?: HTMLElement }) =>
       apiRequest<Cart>("cart/items", {
         method: "POST",
         body: JSON.stringify({ productId: product.id, variantId: selectedId, quantity }),
       }).then((cart) => ({ cart, destination })),
-    onSuccess: ({ destination }) => {
-      client.invalidateQueries({ queryKey: ["cart"] });
+    onSuccess: async ({ cart, destination }, variables) => {
+      await client.cancelQueries({ queryKey: ["cart"] });
+      client.setQueryData(["cart"], cart);
       if (destination === "checkout") router.push("/checkout");
       else {
-        setAdded(true);
-        window.setTimeout(() => setAdded(false), 2500);
+        const galleryRect = galleryStage.current?.getBoundingClientRect();
+        const galleryIsVisible =
+          galleryRect && galleryRect.bottom > 0 && galleryRect.top < window.innerHeight;
+        flyToBag(
+          galleryIsVisible ? galleryStage.current : (variables.source ?? null),
+          selected?.imageUrls?.[0] || product.heroImageUrl,
+        );
       }
     },
   });
+  const shareProduct = async () => {
+    const url = window.location.href;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: product.name, url });
+        return;
+      }
+      await navigator.clipboard.writeText(url);
+      setShareFeedback("Link copied to clipboard");
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      setShareFeedback("Could not copy the link. You can copy it from your browser address bar.");
+    }
+  };
   const chooseVariant = (id: string) => {
     setSelectedId(id);
     setCurrentImage(0);
@@ -114,7 +175,7 @@ export function ProductExperience({
     <>
       <section className="container pdp-layout">
         <div className="pdp-gallery">
-          <div className="pdp-stage">
+          <div className="pdp-stage" ref={galleryStage}>
             {slide?.kind === "video" ? (
               <video
                 key={slide.src}
@@ -190,22 +251,39 @@ export function ProductExperience({
         <div className="pdp-info">
           <span className="eyebrow">{product.brand}</span>
           <h1>{product.name}</h1>
+          <a href="#reviews" className="pdp-rating-link">
+            {(reviewStats?.totalReviews || 0) > 0 ? (
+              <>
+                <span className="pdp-stars" aria-hidden="true">
+                  {Array.from({ length: 5 }, (_, i) => (
+                    <Star
+                      key={i}
+                      size={15}
+                      fill={
+                        i < Math.round(reviewStats?.averageRating || 0) ? "currentColor" : "none"
+                      }
+                    />
+                  ))}
+                </span>
+                <strong>{reviewStats?.averageRating.toFixed(1)}</strong>
+                <span>
+                  {reviewStats?.totalReviews}{" "}
+                  {reviewStats?.totalReviews === 1 ? "review" : "reviews"}
+                </span>
+              </>
+            ) : (
+              <span>Be the first to review</span>
+            )}
+          </a>
           {product.shortDescription && <p className="pdp-summary">{product.shortDescription}</p>}
           <div className="pdp-price-box">
             <div className="pdp-price-line">
               <strong>{money(selected?.price ?? product.minPrice)}</strong>
               {compare && <s>{money(compare)}</s>}
+              {savingPercent > 0 && <span className="pdp-saving">Save {savingPercent}%</span>}
             </div>
-            <span className="pdp-stock">
-              {selected?.isOnRequest
-                ? "Available to order"
-                : selected && selected.stock > 0
-                  ? selected.stock <= 5
-                    ? `Only ${selected.stock} left`
-                    : "In stock"
-                  : "Currently unavailable"}
-            </span>
           </div>
+          {selected && <PdpStockBadge state={stockState} stock={selected.stock} />}
 
           {variants.length > 1 && (
             <fieldset className="pdp-variants">
@@ -228,17 +306,22 @@ export function ProductExperience({
                   ))}
                 </div>
               ) : (
-                <select value={selectedId} onChange={(event) => chooseVariant(event.target.value)}>
-                  {variants.map((variant) => (
-                    <option
-                      key={variant.id}
-                      value={variant.id}
-                      disabled={!variant.isOnRequest && variant.stock <= 0}
-                    >
-                      {variantLabel(variant)} · {money(variant.price)}
-                    </option>
-                  ))}
-                </select>
+                <Select value={selectedId} onValueChange={chooseVariant}>
+                  <SelectTrigger aria-label="Choose a product option" className="min-h-12">
+                    <SelectValue placeholder="Choose an option" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {variants.map((variant) => (
+                      <SelectItem
+                        key={variant.id}
+                        value={variant.id}
+                        disabled={!variant.isOnRequest && variant.stock <= 0}
+                      >
+                        {variantLabel(variant)} · {money(variant.price)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               )}
             </fieldset>
           )}
@@ -252,11 +335,6 @@ export function ProductExperience({
               ))}
             </div>
           ) : null}
-          {selected?.isOnRequest && (
-            <p className="pdp-request-note">
-              This item is ordered on request. Delivery timing will be confirmed at checkout.
-            </p>
-          )}
           {variants.length ? (
             <div className="pdp-purchase">
               <div className="pdp-purchase-row">
@@ -265,36 +343,44 @@ export function ProductExperience({
                     type="button"
                     aria-label="Decrease quantity"
                     onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                    disabled={quantity <= 1}
+                    disabled={isInBag || quantity <= 1}
                   >
                     −
                   </button>
-                  <span>{quantity}</span>
+                  <span>{existingLine?.quantity ?? quantity}</span>
                   <button
                     type="button"
                     aria-label="Increase quantity"
                     onClick={() => setQuantity(Math.min(99, quantity + 1))}
-                    disabled={quantity >= 99}
+                    disabled={
+                      isInBag ||
+                      quantity >= 99 ||
+                      (!!selected && !selected.isOnRequest && quantity >= selected.stock)
+                    }
                   >
                     +
                   </button>
                 </div>
                 <button
                   type="button"
-                  className="button button-dark"
-                  disabled={!available || add.isPending}
-                  onClick={() => add.mutate("checkout")}
+                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-emmac-berry px-3 text-sm font-semibold text-white transition-colors hover:bg-emmac-ink disabled:opacity-50"
+                  disabled={!available || cartPending || add.isPending}
+                  onClick={() =>
+                    isInBag ? router.push("/checkout") : add.mutate({ destination: "checkout" })
+                  }
                 >
                   <Zap size={18} /> Buy now
                 </button>
                 <button
                   type="button"
-                  className="button button-outline"
-                  disabled={!available || add.isPending}
-                  onClick={() => add.mutate("bag")}
+                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border border-emmac-rose bg-emmac-paper px-3 text-sm font-semibold text-emmac-rose transition-colors hover:bg-emmac-pale disabled:border-emmac-line disabled:bg-emmac-pale disabled:text-emmac-muted max-[480px]:col-span-2"
+                  disabled={!available || cartPending || add.isPending || isInBag}
+                  onClick={(event) =>
+                    add.mutate({ destination: "bag", source: event.currentTarget })
+                  }
                 >
-                  {added ? <Check size={18} /> : <ShoppingBag size={18} />}
-                  {add.isPending ? "Adding..." : added ? "Added to bag" : "Add to bag"}
+                  {isInBag ? <Check size={18} /> : <ShoppingBag size={18} />}
+                  {add.isPending ? "Adding..." : isInBag ? "Added to bag" : "Add to bag"}
                 </button>
               </div>
               {add.isError && (
@@ -302,7 +388,7 @@ export function ProductExperience({
                   {add.error.message}
                 </p>
               )}
-              {added && (
+              {isInBag && (
                 <Link href="/cart" className="pdp-bag-link">
                   View your bag <ArrowRight size={15} />
                 </Link>
@@ -311,6 +397,13 @@ export function ProductExperience({
           ) : (
             <p className="notice">This product is not available yet.</p>
           )}
+          <div className="pdp-utility-actions">
+            <button type="button" onClick={shareProduct}>
+              <Share2 size={16} /> Share this product
+            </button>
+            <Link href="/faq">Delivery & payment questions</Link>
+            {shareFeedback && <span role="status">{shareFeedback}</span>}
+          </div>
           <div className="pdp-assurance">
             <span>
               <PackageCheck size={19} /> Delivery options across Kenya
@@ -322,26 +415,60 @@ export function ProductExperience({
         </div>
       </section>
 
-      <section className="container pdp-below">
-        <div className="pdp-description">
-          <span className="eyebrow">Item details</span>
+      <section className="container pdp-detail-review-grid">
+        <ProductReviews
+          productId={product.id}
+          productName={product.name}
+          initial={reviews}
+          stats={reviewStats}
+        />
+        <div className="pdp-item-details">
+          <span className="eyebrow">THE DETAILS</span>
           <h2>Get to know it.</h2>
-          <p>{product.description || product.shortDescription}</p>
-        </div>
-        <div className="pdp-specifications">
-          <h2>Specifications</h2>
-          {specifications.length ? (
-            <dl>
-              {specifications.map(({ id, key, value }) => (
-                <div key={id}>
-                  <dt>{key}</dt>
-                  <dd>{value}</dd>
-                </div>
-              ))}
-            </dl>
+          {descriptionHtml ? (
+            <div
+              className="pdp-rich-description"
+              dangerouslySetInnerHTML={{ __html: descriptionHtml }}
+            />
           ) : (
-            <p>More details will be added soon.</p>
+            <p>{product.shortDescription || "More details will be added soon."}</p>
           )}
+          {specifications.length > 0 && (
+            <div className="pdp-detail-specs">
+              <h3>Specifications</h3>
+              <dl>
+                {specifications.map(({ id, key, value }) => (
+                  <div key={id}>
+                    <dt>{key}</dt>
+                    <dd>{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          )}
+          <div className="pdp-detail-delivery">
+            <h3>
+              <Truck size={18} /> Delivery
+            </h3>
+            <div>
+              <strong>Nyahururu and surroundings</strong>
+              <span>Free</span>
+              <p>Free delivery on every order.</p>
+            </div>
+            <div>
+              <strong>Nyeri, Nakuru, Rumuruti, Ol Kalou and Gilgil</strong>
+              <span>Free over KSh 1,500</span>
+              <p>Free delivery on orders worth over KSh 1,500.</p>
+            </div>
+            <div>
+              <strong>Other areas</strong>
+              <span>Orders over KSh 5,000</span>
+              <p>
+                We deliver to other areas for orders worth over KSh 5,000, depending on your
+                location.
+              </p>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -356,12 +483,44 @@ export function ProductExperience({
               Shop all <ArrowRight size={16} />
             </Link>
           </div>
-          <div className="pdp-related-grid">
+          <div className="flex gap-3 overflow-x-auto sm:gap-4 lg:grid lg:grid-cols-4 lg:overflow-visible">
             {related.map((item) => (
-              <RelatedCard key={item.id} product={item} />
+              <RelatedCard
+                key={item.id}
+                product={item}
+                className="w-[70%] shrink-0 sm:w-[44%] lg:w-auto"
+              />
             ))}
           </div>
         </section>
+      )}
+
+      {selected && (
+        <div className="pdp-mobile-action-bar">
+          <div className="pdp-mobile-action-price">
+            <span>Price</span>
+            <strong>{money(selected.price)}</strong>
+            {isInBag && (
+              <Link href="/cart" className="text-xs font-semibold text-emmac-rose">
+                View bag
+              </Link>
+            )}
+          </div>
+          <button
+            type="button"
+            className="inline-flex min-h-12 min-w-[138px] items-center justify-center gap-2 rounded-lg bg-emmac-berry px-4 text-sm font-semibold text-white transition-colors hover:bg-emmac-ink disabled:bg-emmac-pale disabled:text-emmac-muted"
+            disabled={!available || cartPending || add.isPending || isInBag}
+            onClick={(event) => add.mutate({ destination: "bag", source: event.currentTarget })}
+          >
+            {isInBag ? <Check size={18} /> : <ShoppingBag size={18} />}
+            {add.isPending ? "Adding..." : isInBag ? "Added to bag" : "Add to bag"}
+          </button>
+          {add.isError && (
+            <p className="pdp-mobile-action-error" role="alert">
+              {add.error.message}
+            </p>
+          )}
+        </div>
       )}
 
       <dialog

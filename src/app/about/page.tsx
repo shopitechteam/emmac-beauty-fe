@@ -1,13 +1,37 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, HeartHandshake, PackageCheck, Smartphone, Truck } from "lucide-react";
 export const metadata: Metadata = {
   title: "Our story",
   description:
-    "Meet Emmac, a Kenyan beauty destination for everyday rituals, self-expression and thoughtful discovery.",
+    "Emmac is a beauty shop in Nyahururu, Kenya. Skincare, makeup and everyday beauty essentials, with free delivery around Nyahururu, M-Pesa payment and pickup from our shop.",
   alternates: { canonical: "/about" },
 };
+
+const promises = [
+  {
+    icon: Truck,
+    title: "Free delivery close to home",
+    text: "Free on every order in Nyahururu and its surroundings. Free over KSh 1,500 to Nyeri, Nakuru, Rumuruti, Ol Kalou and Gilgil. Further afield, we deliver orders over KSh 5,000.",
+  },
+  {
+    icon: Smartphone,
+    title: "Pay the way you already do",
+    text: "Pay with M-Pesa on your phone, or pick up from our shop and pay there. Every payment is recorded on your order, so you always know where it stands.",
+  },
+  {
+    icon: PackageCheck,
+    title: "Stock you can count on",
+    text: "If a product shows as in stock, it is on our shelf. The moment you order, we set it aside for you.",
+  },
+  {
+    icon: HeartHandshake,
+    title: "Real people, close by",
+    text: "A question about a product, a shade or an order? You are talking to a shop in Nyahururu, not a call centre.",
+  },
+];
+
 export default function AboutPage() {
   return (
     <>
@@ -15,16 +39,19 @@ export default function AboutPage() {
         <div className="container">
           <span className="eyebrow">Our story</span>
           <h1>
-            Beauty that feels <em>like you.</em>
+            Beauty, close to <em>home.</em>
           </h1>
-          <p>A little more joy in the everyday.</p>
+          <p>
+            Emmac is a beauty shop in Nyahururu. We bring skincare, makeup and everyday essentials
+            to your door, with the care you would expect from a shop down the road.
+          </p>
         </div>
       </div>
       <section className="container about-layout section">
         <div className="about-image">
           <Image
-            src="/images/hero.jpg"
-            alt="Emmac beauty editorial"
+            src="/images/our-story.jpg"
+            alt="Holding a jar of cream from the Emmac shelf"
             fill
             sizes="(max-width: 800px) 100vw, 50vw"
           />
@@ -32,18 +59,44 @@ export default function AboutPage() {
         <div>
           <span className="eyebrow">Hello, we’re Emmac</span>
           <h2>
-            Come as you <em>are.</em>
+            Good beauty shouldn’t be <em>far away.</em>
           </h2>
           <p>
-            We believe the best kind of beauty makes room for you. The way you care for your skin,
-            the colour you reach for, the small ritual that changes your day — it all belongs.
+            Finding products you can trust shouldn’t mean a trip to Nairobi, or a gamble on a seller
+            you have never heard of. The right serum, the right shade and the small luxuries that
+            make your day should be within easy reach, wherever you live.
           </p>
           <p>
-            Emmac is a beauty and cosmetics store made for shoppers in Kenya. We’re building a space
-            to discover what you love, shop with ease, and feel good doing it.
+            So we built Emmac here in Nyahururu. We choose every product the way we would recommend
+            one to a friend: does it work, is it worth the price, and would we use it ourselves? If
+            the answer is no, it doesn’t make our shelf.
+          </p>
+          <p>
+            Your daily routine, a wedding weekend, a treat after a long week: whatever brings you
+            here, we will help you find what feels like you.
           </p>
           <Link href="/shop" className="button button-dark">
-            Explore beauty <ArrowRight size={17} />
+            Explore the shop <ArrowRight size={17} />
+          </Link>
+        </div>
+      </section>
+      <section className="about-promises section" aria-labelledby="promise-heading">
+        <div className="container">
+          <span className="eyebrow">Our promise</span>
+          <h2 id="promise-heading">
+            Shopping with us, <em>made simple.</em>
+          </h2>
+          <ul>
+            {promises.map(({ icon: Icon, title, text }) => (
+              <li key={title}>
+                <Icon size={24} aria-hidden />
+                <h3>{title}</h3>
+                <p>{text}</p>
+              </li>
+            ))}
+          </ul>
+          <Link href="/faq" className="about-promises-link">
+            Delivery and payment questions <ArrowRight size={16} />
           </Link>
         </div>
       </section>

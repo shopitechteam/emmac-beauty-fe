@@ -1,16 +1,17 @@
 import Link from "next/link";
+import { Logo } from "@/components/logo";
 export function Footer() {
   return (
     <footer className="footer">
       <div className="container footer-grid">
         <div>
-          <Link className="logo footer-logo" href="/">
-            emmac<span className="logo-dot">.</span>
+          <Link className="logo footer-logo" href="/" aria-label="Emmac Beauty home">
+            <Logo />
           </Link>
           <p>
-            Beauty for every version of you.
+            Your beauty shop in Nyahururu.
             <br />
-            Thoughtfully selected for Kenya.
+            Chosen with care, delivered to your door.
           </p>
         </div>
         <div>
@@ -33,7 +34,7 @@ export function Footer() {
       </div>
       <div className="container footer-bottom">
         <span>© {new Date().getFullYear()} Emmac. All rights reserved.</span>
-        <span>Made with care in Kenya · Prices in KES</span>
+        <span>Made with care in Nyahururu, Kenya · Prices in KES</span>
       </div>
     </footer>
   );

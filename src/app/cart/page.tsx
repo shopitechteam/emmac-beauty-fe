@@ -14,7 +14,18 @@ import {
 } from "lucide-react";
 import { apiRequest } from "@/lib/client-api";
 import { money } from "@/lib/site";
-import type { Cart } from "@/lib/types";
+import { cartQuantity } from "@/lib/cart";
+import type { Cart, CartLine } from "@/lib/types";
+
+/** Says what stops a bag line from checking out, and how to fix it. */
+function lineIssue(line: CartLine) {
+  if (line.issues.includes("product_unavailable") || line.issues.includes("variant_unavailable"))
+    return "This item is no longer available. Remove it to check out.";
+  if (line.issues.includes("out_of_stock")) return "Sold out. Remove it to check out.";
+  if (line.issues.includes("insufficient_stock"))
+    return `Only ${line.availableStock} left. Lower the quantity to check out.`;
+  return "Please update or remove this item before checkout.";
+}
 
 export default function CartPage() {
   const client = useQueryClient();
@@ -35,7 +46,7 @@ export default function CartPage() {
   });
   const amountToFree =
     cart?.totals.amountToFreeDelivery ?? Math.max(0, 1500 - (cart?.totals.subtotal ?? 0));
-  const items = cart?.totals.itemCount ?? cart?.lines.length ?? 0;
+  const items = cartQuantity(cart);
   return (
     <div className="container flow-page cart-page">
       <Link href="/shop" className="flow-back">
@@ -109,9 +120,9 @@ export default function CartPage() {
                       </p>
                     ) : null}
                     {line.issues?.length ? (
-                      <p className="form-error">
-                        Please update or remove this item before checkout.
-                      </p>
+                      <p className="form-error">{lineIssue(line)}</p>
+                    ) : !line.isOnRequest && line.availableStock <= 5 ? (
+                      <p className="flow-cart-stock">Only {line.availableStock} left</p>
                     ) : null}
                     <div className="flow-cart-actions">
                       <div className="quantity-control">
@@ -132,7 +143,7 @@ export default function CartPage() {
                           disabled={
                             line.quantity >= 99 ||
                             update.isPending ||
-                            (line.availableStock > 0 && line.quantity >= line.availableStock)
+                            (!line.isOnRequest && line.quantity >= line.availableStock)
                           }
                           onClick={() =>
                             update.mutate({ id: line.id, quantity: line.quantity + 1 })

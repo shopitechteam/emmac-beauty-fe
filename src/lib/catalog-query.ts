@@ -7,6 +7,7 @@ export type CatalogFilters = {
   max?: string;
   stock?: string;
   sale?: string;
+  rating?: string;
 };
 
 export function productQuery(filters: CatalogFilters, page = 1) {
@@ -19,5 +20,6 @@ export function productQuery(filters: CatalogFilters, page = 1) {
   if (filters.max && /^\d+$/.test(filters.max)) query.set("maxPrice", filters.max);
   if (filters.stock === "1") query.set("inStock", "true");
   if (filters.sale === "1") query.set("onSale", "true");
+  if (filters.rating && /^(4|4\.5)$/.test(filters.rating)) query.set("minRating", filters.rating);
   return query.toString();
 }
