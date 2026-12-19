@@ -50,9 +50,9 @@ export default async function Home() {
     await Promise.all([
       getPublic<Category[]>("categories"),
       getPublic<Brand[]>("brands"),
-      getPublic<Page<Product>>("products?limit=6"),
-      getPublic<Page<Product>>("products?featured=true&limit=6"),
-      getPublic<Page<Product>>("products?sort=bestselling&limit=6"),
+      getPublic<Page<Product>>("products?limit=5"),
+      getPublic<Page<Product>>("products?featured=true&limit=5"),
+      getPublic<Page<Product>>("products?sort=bestselling&limit=5"),
     ]);
   const categories = categoriesResult?.length ? categoriesResult.slice(0, 8) : fallbackCategories;
   const arrivals = arrivalsResult?.items ?? [];
