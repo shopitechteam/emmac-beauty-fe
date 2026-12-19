@@ -11,6 +11,7 @@ import {
   ChevronRight,
   Maximize2,
   PackageCheck,
+  Play,
   ShieldCheck,
   ShoppingBag,
   Zap,
@@ -55,13 +56,26 @@ export function ProductExperience({
   const images = Array.from(
     new Set(
       [
-        ...(selected?.imageUrls ?? []),
+        ...(selected?.imageUrls?.length
+          ? selected.imageUrls
+          : variants.flatMap((variant) => variant.imageUrls ?? [])),
         product.heroImageUrl,
-        ...variants.flatMap((variant) => variant.imageUrls ?? []),
       ].filter(Boolean),
     ),
   );
-  const image = images[currentImage] ?? images[0];
+  const slides = [
+    ...(selected?.video?.url
+      ? [
+          {
+            kind: "video" as const,
+            src: selected.video.url,
+            poster: selected.video.posterUrl || images[0],
+          },
+        ]
+      : []),
+    ...images.map((src) => ({ kind: "image" as const, src, poster: src })),
+  ];
+  const slide = slides[currentImage] ?? slides[0];
   const specifications =
     product.specifications?.flatMap((spec, index) =>
       typeof spec.key === "string" && typeof spec.value === "string"
@@ -94,14 +108,24 @@ export function ProductExperience({
     setQuantity(1);
   };
   const moveImage = (direction: number) =>
-    setCurrentImage((index) => (index + direction + images.length) % images.length);
+    setCurrentImage((index) => (index + direction + slides.length) % slides.length);
 
   return (
     <>
       <section className="container pdp-layout">
         <div className="pdp-gallery">
           <div className="pdp-stage">
-            {image ? (
+            {slide?.kind === "video" ? (
+              <video
+                key={slide.src}
+                src={slide.src}
+                poster={slide.poster}
+                controls
+                playsInline
+                preload="metadata"
+                aria-label={`${product.name} product video`}
+              />
+            ) : slide ? (
               <button
                 type="button"
                 onClick={() => dialog.current?.showModal()}
@@ -109,7 +133,7 @@ export function ProductExperience({
                 className="pdp-stage-open"
               >
                 <Image
-                  src={image}
+                  src={slide.src}
                   alt={`${product.name} by ${product.brand}`}
                   fill
                   unoptimized
@@ -125,7 +149,7 @@ export function ProductExperience({
                 emmac<span>.</span>
               </div>
             )}
-            {images.length > 1 && (
+            {slides.length > 1 && (
               <div className="pdp-stage-controls">
                 <button type="button" onClick={() => moveImage(-1)} aria-label="Previous image">
                   <ChevronLeft size={20} />
@@ -136,18 +160,27 @@ export function ProductExperience({
               </div>
             )}
           </div>
-          {images.length > 1 && (
+          {slides.length > 1 && (
             <div className="pdp-thumbnails" aria-label="Product images">
-              {images.map((src, index) => (
+              {slides.map((item, index) => (
                 <button
-                  key={src}
+                  key={`${item.kind}-${item.src}`}
                   type="button"
                   className={index === currentImage ? "is-active" : ""}
                   onClick={() => setCurrentImage(index)}
-                  aria-label={`Show product image ${index + 1}`}
+                  aria-label={`Show product ${item.kind} ${index + 1}`}
                   aria-current={index === currentImage ? "true" : undefined}
                 >
-                  <Image src={src} alt="" fill unoptimized sizes="80px" />
+                  {item.poster ? (
+                    <Image src={item.poster} alt="" fill unoptimized sizes="80px" />
+                  ) : (
+                    <Play size={21} />
+                  )}
+                  {item.kind === "video" && (
+                    <span className="pdp-video-badge">
+                      <Play size={13} fill="currentColor" />
+                    </span>
+                  )}
                 </button>
               ))}
             </div>
@@ -346,24 +379,36 @@ export function ProductExperience({
         >
           ×
         </button>
-        {image && (
+        {slide && (
           <div className="pdp-lightbox-image">
-            <Image
-              src={image}
-              alt={`${product.name} by ${product.brand}`}
-              fill
-              unoptimized
-              sizes="90vw"
-            />
+            {slide.kind === "video" ? (
+              <video
+                key={slide.src}
+                src={slide.src}
+                poster={slide.poster}
+                controls
+                playsInline
+                preload="metadata"
+                aria-label={`${product.name} product video`}
+              />
+            ) : (
+              <Image
+                src={slide.src}
+                alt={`${product.name} by ${product.brand}`}
+                fill
+                unoptimized
+                sizes="90vw"
+              />
+            )}
           </div>
         )}
-        {images.length > 1 && (
+        {slides.length > 1 && (
           <div className="pdp-lightbox-controls">
             <button type="button" onClick={() => moveImage(-1)} aria-label="Previous image">
               <ChevronLeft size={24} />
             </button>
             <span>
-              {currentImage + 1} / {images.length}
+              {currentImage + 1} / {slides.length}
             </span>
             <button type="button" onClick={() => moveImage(1)} aria-label="Next image">
               <ChevronRight size={24} />

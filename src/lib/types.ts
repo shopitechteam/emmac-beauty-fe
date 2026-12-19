@@ -22,6 +22,7 @@ export type Variant = {
   isActive: boolean;
   isOnRequest: boolean;
   imageUrls: string[];
+  video?: { url: string; posterUrl?: string } | null;
   attributes: Array<{ name?: string; value?: string }>;
 };
 export type Product = ProductCard & {
