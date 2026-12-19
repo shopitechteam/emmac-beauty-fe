@@ -62,7 +62,13 @@ export type CartLine = {
 export type Cart = {
   id: string;
   lines: CartLine[];
-  totals: { subtotal: number; deliveryFee: number; total: number; itemCount: number };
+  totals: {
+    subtotal: number;
+    deliveryFee: number;
+    total: number;
+    itemCount: number;
+    amountToFreeDelivery?: number;
+  };
   isCheckoutable: boolean;
   deliveryOptionId: string;
 };

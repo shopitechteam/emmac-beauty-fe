@@ -46,7 +46,11 @@ function OrderHistory() {
 export default function AccountPage() {
   const router = useRouter();
   const [mode, setMode] = useState<"login" | "register">("login");
-  const { data: user, refetch } = useQuery({
+  const {
+    data: user,
+    refetch,
+    isPending: checkingSession,
+  } = useQuery({
     queryKey: ["me"],
     queryFn: () => getSession<User>(),
     retry: false,
@@ -60,7 +64,11 @@ export default function AccountPage() {
       sessionRequest<{ user: User }>(mode, { email, password, firstName, lastName }),
     onSuccess: () => {
       refetch();
-      router.refresh();
+      if (new URLSearchParams(window.location.search).get("next") === "/checkout") {
+        router.push("/checkout");
+      } else {
+        router.refresh();
+      }
     },
   });
   const logout = useMutation({
@@ -82,7 +90,9 @@ export default function AccountPage() {
         </div>
       </div>
       <section className="section container account-section">
-        {user ? (
+        {checkingSession ? (
+          <p className="loading-line">Checking your account...</p>
+        ) : user ? (
           <div className="account-profile">
             <div className="account-card">
               <span className="eyebrow">Welcome back</span>

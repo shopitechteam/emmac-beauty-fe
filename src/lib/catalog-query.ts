@@ -1,0 +1,23 @@
+export type CatalogFilters = {
+  q?: string;
+  category?: string;
+  brand?: string;
+  sort?: string;
+  min?: string;
+  max?: string;
+  stock?: string;
+  sale?: string;
+};
+
+export function productQuery(filters: CatalogFilters, page = 1) {
+  const query = new URLSearchParams({ limit: "24", page: String(page) });
+  if (filters.q) query.set("q", filters.q);
+  if (filters.category) query.set("categorySlug", filters.category);
+  if (filters.brand) query.set("brand", filters.brand);
+  if (filters.sort) query.set("sort", filters.sort);
+  if (filters.min && /^\d+$/.test(filters.min)) query.set("minPrice", filters.min);
+  if (filters.max && /^\d+$/.test(filters.max)) query.set("maxPrice", filters.max);
+  if (filters.stock === "1") query.set("inStock", "true");
+  if (filters.sale === "1") query.set("onSale", "true");
+  return query.toString();
+}

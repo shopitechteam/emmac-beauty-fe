@@ -48,7 +48,7 @@ function ProductShelf({
 export default async function Home() {
   const [categoriesResult, brandsResult, arrivalsResult, featuredResult, bestsellersResult] =
     await Promise.all([
-      getPublic<Category[]>("categories"),
+      getPublic<Category[]>("categories?level=1"),
       getPublic<Brand[]>("brands"),
       getPublic<Page<Product>>("products?limit=5"),
       getPublic<Page<Product>>("products?featured=true&limit=5"),
