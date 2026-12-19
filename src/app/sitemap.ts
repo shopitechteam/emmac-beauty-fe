@@ -3,7 +3,7 @@ import { getPublic } from "@/lib/server-api";
 import { siteUrl } from "@/lib/site";
 import type { Page, ProductCard } from "@/lib/types";
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const basic: MetadataRoute.Sitemap = ["", "/shop", "/about", "/faq"].map((path) => ({
+  const basic: MetadataRoute.Sitemap = ["", "/shop", "/about", "/routine", "/faq"].map((path) => ({
     url: `${siteUrl}${path}`,
     lastModified: new Date(),
     changeFrequency: path === "/shop" ? "daily" : "monthly",

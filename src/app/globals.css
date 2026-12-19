@@ -1072,6 +1072,16 @@ body {
 .about-layout .button {
   margin-top: 12px;
 }
+/* Second story block: text on the left, photo on the right. */
+.about-layout-reverse {
+  padding-top: 0;
+}
+.about-layout-reverse .about-image {
+  order: 2;
+}
+.about-layout-reverse .about-image img {
+  object-position: 56% 30%;
+}
 .about-promises {
   background: var(--pale);
 }
@@ -1403,6 +1413,9 @@ body {
   }
   .about-image {
     min-height: 450px;
+  }
+  .about-layout-reverse .about-image {
+    order: 0;
   }
 }
 @media (max-width: 480px) {
@@ -1998,4 +2011,303 @@ body {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+/* Routine guide chat (/routine) */
+.routine-page {
+  display: flex;
+  justify-content: center;
+  padding-top: 48px;
+}
+.routine-chat {
+  --logo-tile: var(--berry);
+  --logo-ink: var(--cream);
+  --logo-spark: #f6b7c7;
+  width: min(760px, 100%);
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--paper);
+  box-shadow: 0 18px 50px rgb(63 42 44 / 0.08);
+  overflow: hidden;
+}
+.routine-chat-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--line);
+  background: var(--pale);
+}
+.routine-avatar {
+  width: 42px;
+  height: 42px;
+  flex: none;
+}
+.routine-chat-head div {
+  display: grid;
+  gap: 2px;
+}
+.routine-chat-head strong {
+  color: var(--cocoa);
+  font-size: 15px;
+}
+.routine-chat-head span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.routine-restart {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--berry);
+  font-size: 13px;
+  font-weight: 600;
+}
+.routine-restart:hover {
+  border-color: var(--rose);
+}
+.routine-log {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 420px;
+  padding: 24px 20px;
+}
+.routine-bubble {
+  max-width: 82%;
+  margin: 0;
+  padding: 12px 16px;
+  font-size: 15px;
+  line-height: 1.55;
+  animation: routine-in 0.25s ease-out;
+}
+.routine-bubble.is-agent {
+  align-self: flex-start;
+  border-radius: 4px 16px 16px 16px;
+  background: var(--pale);
+  color: var(--cocoa);
+}
+.routine-bubble.is-customer {
+  align-self: flex-end;
+  border-radius: 16px 4px 16px 16px;
+  background: var(--berry);
+  color: #fff5f0;
+}
+.routine-typing {
+  display: inline-flex;
+  gap: 5px;
+  padding: 15px 18px;
+}
+.routine-typing span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--pink);
+  animation: routine-dot 1.1s infinite ease-in-out;
+}
+.routine-typing span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.routine-typing span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes routine-dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-4px);
+  }
+}
+@keyframes routine-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .routine-bubble,
+  .routine-typing span {
+    animation: none;
+  }
+}
+.routine-choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 0 20px 18px;
+}
+.routine-choices button {
+  min-height: 42px;
+  padding: 0 16px;
+  border: 1px solid var(--rose);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--berry);
+  font-size: 14px;
+  font-weight: 600;
+  animation: routine-in 0.25s ease-out;
+}
+.routine-choices button:hover,
+.routine-choices button:focus-visible {
+  background: var(--berry);
+  border-color: var(--berry);
+  color: #fff5f0;
+}
+.routine-compose {
+  display: flex;
+  gap: 8px;
+  padding: 14px 16px;
+  border-top: 1px solid var(--line);
+  background: var(--paper);
+}
+.routine-compose input {
+  flex: 1;
+  min-height: 46px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--cream);
+  font-size: 15px;
+}
+.routine-compose input:focus {
+  outline: 2px solid var(--pink);
+  outline-offset: 1px;
+}
+.routine-compose button {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--berry);
+  color: #fff5f0;
+}
+.routine-compose button:disabled {
+  background: var(--line);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+.routine-card {
+  align-self: stretch;
+  margin-top: 6px;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--paper);
+  animation: routine-in 0.3s ease-out;
+}
+.routine-card > h2 {
+  margin: 0;
+  color: var(--cocoa);
+  font-size: 28px;
+}
+.routine-card > p {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.6;
+}
+.routine-card ol {
+  display: grid;
+  gap: 4px;
+  margin: 20px 0 24px;
+  padding: 0;
+  list-style: none;
+}
+.routine-card li {
+  display: flex;
+  gap: 14px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.routine-step-number {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--blush);
+  color: var(--berry);
+  font-size: 14px;
+  font-weight: 700;
+}
+.routine-step-when {
+  color: var(--rose);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.routine-card h3 {
+  margin: 3px 0 0;
+  color: var(--cocoa);
+  font-size: 17px;
+}
+.routine-card li p {
+  margin: 4px 0 6px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.routine-card li a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--rose);
+  font-size: 14px;
+  font-weight: 600;
+}
+.routine-card li a:hover {
+  color: var(--berry);
+  text-decoration: underline;
+}
+.routine-card small {
+  display: block;
+  margin-top: 16px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+@media (max-width: 600px) {
+  .routine-page {
+    padding-top: 24px;
+  }
+  .routine-chat {
+    border-radius: 14px;
+  }
+  .routine-log {
+    min-height: 360px;
+    padding: 18px 14px;
+  }
+  .routine-bubble {
+    max-width: 90%;
+  }
+  .routine-choices {
+    padding: 0 14px 14px;
+  }
+  .routine-choices button {
+    flex: 1 1 auto;
+  }
+  .routine-card {
+    padding: 18px;
+  }
+  .routine-restart {
+    padding: 0 10px;
+  }
 }

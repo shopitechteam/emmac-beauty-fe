@@ -39,12 +39,12 @@ export function HomeHero() {
       </div>
       <div className="relative min-h-[250px] bg-[#f2d2cb] sm:min-h-[340px] lg:min-h-[470px]">
         <Image
-          src="/images/home-hero.jpg"
-          alt="Smiling woman holding up a bottle of perfume"
+          src="/images/hero.jpg"
+          alt="Woman holding a skincare jar"
           fill
           priority
           sizes="(max-width: 1023px) 100vw, 48vw"
-          className="object-cover object-[52%_center]"
+          className="object-cover object-[64%_center]"
         />
       </div>
     </section>

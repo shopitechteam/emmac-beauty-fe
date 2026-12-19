@@ -80,6 +80,38 @@ export default function AboutPage() {
           </Link>
         </div>
       </section>
+      <section className="container about-layout about-layout-reverse section">
+        <div className="about-image">
+          <Image
+            src="/images/founder-mens-care.jpg"
+            alt="Holding a tube of men’s body lotion in the Emmac shop"
+            fill
+            sizes="(max-width: 800px) 100vw, 50vw"
+          />
+        </div>
+        <div>
+          <span className="eyebrow">For him, too</span>
+          <h2>
+            Good skin care isn’t <em>just for her.</em>
+          </h2>
+          <p>
+            Too many men make do with whatever lotion is in the house, or skip looking after their
+            skin altogether. Long days in the sun and cold Nyahururu mornings say it deserves
+            better.
+          </p>
+          <p>
+            That is why Emmac has a shelf for men too: body lotion that sinks in without the shine,
+            and simple care for face and skin. Routines that take two minutes, not twenty.
+          </p>
+          <p>
+            Not sure where to start? Ask us. No jargon and no judgement, just honest advice and
+            something that works.
+          </p>
+          <Link href="/routine?for=him" className="button button-dark">
+            Find your routine <ArrowRight size={17} />
+          </Link>
+        </div>
+      </section>
       <section className="about-promises section" aria-labelledby="promise-heading">
         <div className="container">
           <span className="eyebrow">Our promise</span>
