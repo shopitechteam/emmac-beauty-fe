@@ -7,7 +7,8 @@
     "build": "bun --bun next build",
     "start": "bun --bun next start",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint .",
+    "lint": "eslint . --fix",
+    "lint:check": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
@@ -25,6 +26,7 @@
     "tailwind-merge": "^3.7.3"
   },
   "devDependencies": {
+    "@tailwindcss/node": "4.3.5",
     "@tailwindcss/turbopack": "^4.3.5",
     "@types/node": "26.6.12",
     "@types/react": "19.3.4",
@@ -35,6 +37,5 @@
     "prettier": "^3.10.3",
     "tailwindcss": "^4.3.5",
     "typescript": "6.0.3"
-  },
-  "packageManager": "bun@1.4.2"
+  }
 }

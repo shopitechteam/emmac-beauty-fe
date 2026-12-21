@@ -31,7 +31,7 @@ export function ProductCard({
         className,
       )}
     >
-      <div className="relative aspect-[5/4] overflow-hidden bg-emmac-pale">
+      <div className="relative aspect-5/4 overflow-hidden bg-emmac-pale">
         {product.imageUrl ? (
           <Image
             src={product.imageUrl}

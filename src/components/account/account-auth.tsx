@@ -85,7 +85,7 @@ export function AccountAuth({
                 setMode("login");
                 submit.reset();
               }}
-              className={`rounded-md px-4 py-2 text-sm font-semibold ${mode === "login" ? "bg-white text-emmac-berry shadow-sm" : "text-emmac-muted"}`}
+              className={`min-h-11 rounded-md px-4 py-2 text-sm font-semibold ${mode === "login" ? "bg-white text-emmac-berry shadow-sm" : "text-emmac-muted"}`}
             >
               Sign in
             </button>
@@ -95,7 +95,7 @@ export function AccountAuth({
                 setMode("register");
                 submit.reset();
               }}
-              className={`rounded-md px-4 py-2 text-sm font-semibold ${mode === "register" ? "bg-white text-emmac-berry shadow-sm" : "text-emmac-muted"}`}
+              className={`min-h-11 rounded-md px-4 py-2 text-sm font-semibold ${mode === "register" ? "bg-white text-emmac-berry shadow-sm" : "text-emmac-muted"}`}
             >
               Create account
             </button>
@@ -176,7 +176,7 @@ export function AccountAuth({
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
                   aria-label={showPassword ? "Hide password" : "Show password"}
-                  className="absolute right-2 top-2.5 grid size-9 place-items-center text-emmac-muted hover:text-emmac-rose"
+                  className="absolute right-1 top-px grid size-11 place-items-center text-emmac-muted hover:text-emmac-rose"
                 >
                   {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
                 </button>

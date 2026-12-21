@@ -262,7 +262,7 @@ export function ProductReviews({
             <div className="inline-flex items-center gap-2 text-sm text-emmac-muted">
               <span>Sort</span>
               <Select value={sort} onValueChange={setSort}>
-                <SelectTrigger aria-label="Sort reviews" className="min-h-9 w-[160px] text-xs">
+                <SelectTrigger aria-label="Sort reviews" className="min-h-9 w-40 text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

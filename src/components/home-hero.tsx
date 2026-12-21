@@ -1,11 +1,12 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import { RoutineLauncher } from "@/components/routine-launcher";
 
 export function HomeHero() {
   return (
     <section
-      className="grid overflow-hidden rounded-2xl border border-emmac-line bg-[#f8e3df] lg:min-h-[470px] lg:grid-cols-[52%_48%]"
+      className="grid overflow-hidden rounded-2xl border border-emmac-line bg-[#f8e3df] lg:min-h-117.5 lg:grid-cols-[52%_48%]"
       aria-labelledby="home-heading"
     >
       <div className="flex flex-col justify-center px-6 py-9 sm:px-10 sm:py-12 lg:px-14 lg:py-14">
@@ -14,11 +15,11 @@ export function HomeHero() {
         </p>
         <h1
           id="home-heading"
-          className="mt-4 max-w-[610px] font-emmac-display text-[clamp(2.6rem,4.4vw,4.6rem)] leading-[1.06] tracking-[-0.045em] text-emmac-berry"
+          className="mt-4 max-w-152.5 font-emmac-display text-[clamp(2.6rem,4.4vw,4.6rem)] leading-[1.06] tracking-[-0.045em] text-emmac-berry"
         >
           Your beauty essentials, delivered across Kenya.
         </h1>
-        <p className="mt-5 max-w-[490px] text-base leading-relaxed text-emmac-ink sm:text-lg">
+        <p className="mt-5 max-w-122.5 text-base leading-relaxed text-emmac-ink sm:text-lg">
           Shop skincare, makeup and everyday favourites. See prices in KES, choose your delivery
           option and pay at checkout.
         </p>
@@ -29,15 +30,16 @@ export function HomeHero() {
           >
             Shop all beauty <ArrowRight size={18} aria-hidden="true" />
           </Link>
+          <RoutineLauncher appearance="hero" />
           <Link
             href="#how-it-works"
-            className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-emmac-berry underline decoration-emmac-pink underline-offset-4 hover:text-emmac-rose"
+            className=" hidden min-h-11 items-center gap-1.5 text-sm font-semibold text-emmac-berry underline decoration-emmac-pink underline-offset-4 hover:text-emmac-rose"
           >
             How ordering works
           </Link>
         </div>
       </div>
-      <div className="relative min-h-[250px] bg-[#f2d2cb] sm:min-h-[340px] lg:min-h-[470px]">
+      <div className="relative min-h-62.5 bg-[#f2d2cb] sm:min-h-85 lg:min-h-117.5">
         <Image
           src="/images/hero.jpg"
           alt="Woman holding a skincare jar"

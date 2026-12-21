@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./tailwind.css";
 import "./globals.css";
 import "./shopping-flow.css";
@@ -7,6 +7,8 @@ import { Footer } from "@/components/footer";
 import { Providers } from "@/components/providers";
 import { JsonLd } from "@/components/json-ld";
 import { siteDescription, siteName, siteUrl } from "@/lib/site";
+// Colours the phone's browser bar to match the top of the site.
+export const viewport: Viewport = { themeColor: "#6b263e" };
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: { default: "Emmac | Beauty for every version of you", template: "%s | Emmac" },

@@ -161,6 +161,22 @@ export type OrderPayment = {
   /** Why a payment is under review: unconfirmed, push_unknown, mismatch or late. */
   reviewKind?: string;
   events?: PaymentEvent[];
+  /** Money sent back, recorded by Emmac once sent. */
+  refunds?: Array<{
+    id: string;
+    amount: number;
+    method: "mpesa" | "cash";
+    reference?: string;
+    at: string;
+  }>;
+  refundedTotal?: number;
+};
+export type OrderShipment = {
+  carrier?: string;
+  riderName?: string;
+  riderPhone?: string;
+  trackingNumber?: string;
+  dispatchedAt?: string;
 };
 export type Order = {
   id: string;
@@ -177,7 +193,23 @@ export type Order = {
   }>;
   totals: { subtotal: number; deliveryFee: number; total: number };
   payment: OrderPayment;
-  delivery: { label: string; address: Record<string, string> };
+  delivery: {
+    label: string;
+    isPickup?: boolean;
+    address: Record<string, string>;
+    shipment?: OrderShipment;
+    /** Deliveries that did not reach the customer, with the reason. */
+    attempts?: Array<{ at: string; reason: string; message: string }>;
+  };
+  returns?: Array<{
+    id: string;
+    amount: number;
+    reason: string;
+    at: string;
+    lines: Array<{ itemId: string; quantity: number }>;
+  }>;
+  /** Money Emmac owes back and has not sent yet. */
+  refundDue?: number;
   cancelledAt?: string | null;
   cancellationReason?: string;
   createdAt: string;

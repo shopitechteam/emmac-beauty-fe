@@ -1496,7 +1496,7 @@
   min-width: 0;
   border: 1px solid var(--line);
   background: var(--paper);
-  padding: 0 5px 0 14px;
+  padding: 0 14px;
 }
 .shop-rework .shop-search svg {
   flex: none;
@@ -1510,17 +1510,6 @@
   background: transparent;
   padding: 0 10px;
   font-size: 14px;
-}
-.shop-rework .shop-search button {
-  flex: none;
-  height: 36px;
-  padding: 0 13px;
-  border: 0;
-  border-radius: 5px;
-  background: var(--berry);
-  color: white;
-  font-size: 12px;
-  font-weight: 700;
 }
 .shop-sort {
   display: flex;
@@ -2486,5 +2475,93 @@
     margin: 0;
     color: #a33e39;
     font-size: 13px;
+  }
+}
+
+/*
+ * Phones. Most Emmac customers shop on a phone, so on small screens:
+ * - text boxes use 16px text, otherwise iPhone Safari zooms the page in on tap;
+ * - anything you tap is at least 44px tall (Apple and Google's minimum).
+ */
+@media (max-width: 768px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+  .quantity-control button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .shop-rework .browse-filter-heading button {
+    min-width: 44px;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+  }
+  .shop-rework .browse-price-apply,
+  .shop-rework .browse-clear {
+    min-height: 44px;
+  }
+  .shop-check {
+    min-height: 44px;
+    font-size: 15px;
+  }
+  .shop-check input {
+    width: 20px;
+    height: 20px;
+  }
+  .flow-back {
+    min-height: 44px;
+    margin-bottom: 12px;
+  }
+  .pdp-review-author button {
+    min-height: 40px;
+    min-width: 44px;
+  }
+  .footer-grid a:not(.logo) {
+    margin-bottom: 0;
+    padding: 11px 0;
+  }
+  .footer-grid h3 {
+    margin-bottom: 8px;
+  }
+  .footer-note {
+    grid-column: 1 / -1;
+  }
+  /* Header icons are tapped on every page: full-size targets, tighter gaps. */
+  .header-actions {
+    gap: 2px;
+  }
+  .icon-button {
+    width: 44px;
+    height: 44px;
+  }
+  .routine-mobile-back a {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+  }
+  .shop-category-rail a,
+  .shop-category-rail button {
+    min-height: 42px;
+  }
+  .pdp-rating-link {
+    min-height: 44px;
+  }
+  .account-link {
+    justify-content: center;
+    width: 44px;
+    min-height: 44px;
+  }
+  .shop-rework .shop-facet-option {
+    min-height: 44px;
+  }
+  .pdp-utility-actions a,
+  .pdp-utility-actions button {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
   }
 }

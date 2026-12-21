@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { ArrowRight, RotateCcw, SendHorizontal } from "lucide-react";
+import { ArrowRight, RotateCcw, SendHorizontal, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { LogoMark } from "@/components/logo";
 import {
@@ -28,9 +28,11 @@ function typingTime(text: string, reduced: boolean) {
 export function RoutineChat({
   audience,
   advisor = scriptedAdvisor,
+  onClose,
 }: {
   audience?: Audience;
   advisor?: RoutineAdvisor;
+  onClose?: () => void;
 }) {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [question, setQuestion] = useState<Question>();
@@ -39,7 +41,7 @@ export function RoutineChat({
   const answers = useRef<Answers>({});
   const nextId = useRef(0);
   const run = useRef(0);
-  const end = useRef<HTMLDivElement>(null);
+  const log = useRef<HTMLDivElement>(null);
   const busy = typing || !question;
 
   const add = useCallback(
@@ -120,7 +122,7 @@ export function RoutineChat({
   useEffect(() => {
     if (entries.length < 2) return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    end.current?.scrollIntoView({ block: "end", behavior: reduced ? "auto" : "smooth" });
+    log.current?.scrollTo({ top: log.current.scrollHeight, behavior: reduced ? "auto" : "smooth" });
   }, [entries, typing]);
 
   const reply = (input: AdvisorInput, label: string) => {
@@ -149,9 +151,14 @@ export function RoutineChat({
         <button type="button" onClick={startOver} className="routine-restart">
           <RotateCcw size={15} aria-hidden /> Start over
         </button>
+        {onClose && (
+          <button type="button" onClick={onClose} className="routine-close" aria-label="Close chat">
+            <X size={19} aria-hidden />
+          </button>
+        )}
       </div>
 
-      <div className="routine-log" role="log" aria-live="polite" aria-label="Conversation">
+      <div ref={log} className="routine-log" role="log" aria-live="polite" aria-label="Conversation">
         {entries.map((entry) =>
           "routine" in entry ? (
             <RoutineCard key={entry.id} routine={entry.routine} />
@@ -168,7 +175,6 @@ export function RoutineChat({
             <span />
           </p>
         )}
-        <div ref={end} />
       </div>
 
       {question && !typing && (

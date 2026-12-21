@@ -1,12 +1,12 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { Menu, Search, ShoppingBag, UserRound, X } from "lucide-react";
-import { useState } from "react";
-import { apiRequest } from "@/lib/client-api";
+import { useEffect, useRef, useState } from "react";
+import { apiRequest, getSession } from "@/lib/client-api";
 import { cartQuantity } from "@/lib/cart";
-import type { Cart } from "@/lib/types";
+import type { AccountUser, Cart } from "@/lib/types";
 import { Logo } from "@/components/logo";
 const links = [
   { href: "/shop", label: "Shop all" },
@@ -17,17 +17,84 @@ const links = [
 ];
 export function Header() {
   const [open, setOpen] = useState(false);
-  const [search, setSearch] = useState(false);
+  const [searchOpenPath, setSearchOpenPath] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pathname = usePathname();
+  const isHome = pathname === "/";
+  const isShop = pathname === "/shop";
+  const searchOpen = searchOpenPath === pathname;
+  const router = useRouter();
   const { data: cart } = useQuery({ queryKey: ["cart"], queryFn: () => apiRequest<Cart>("cart") });
+  const { data: user } = useQuery({
+    queryKey: ["me"],
+    queryFn: () => getSession<AccountUser | null>(),
+    retry: false,
+  });
   const bagCount = cartQuantity(cart);
+  const accountName = user
+    ? [user.firstName, user.lastName].filter(Boolean).join(" ") || user.email.split("@")[0]
+    : "Sign in";
+  const avatarInitials = user
+    ? `${user.firstName?.[0] || ""}${user.lastName?.[0] || ""}`.toUpperCase() ||
+      user.email.slice(0, 1).toUpperCase()
+    : "";
+  useEffect(() => () => {
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+  }, []);
+  useEffect(() => {
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+    searchTimer.current = null;
+  }, [pathname]);
+
+  function navigateToSearch(value: string) {
+    const query = value.trim();
+    if (!query) return;
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+    searchTimer.current = null;
+    router.push(`/shop?${new URLSearchParams({ q: query })}`);
+    setSearchOpenPath(null);
+    setSearchQuery("");
+  }
+
+  function updateSearch(value: string) {
+    setSearchQuery(value);
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+    searchTimer.current = value.trim()
+      ? setTimeout(() => navigateToSearch(value), 400)
+      : null;
+  }
+
+  const searchForm = (
+    <form
+      className={`search-bar ${isHome ? "nav-search" : "container"}`}
+      action="/shop"
+      role="search"
+      onSubmit={(event) => {
+        event.preventDefault();
+        navigateToSearch(searchQuery);
+      }}
+    >
+      <Search size={20} aria-hidden="true" />
+      <input
+        autoFocus={!isHome && searchOpen}
+        type="search"
+        name="q"
+        value={searchQuery}
+        onChange={(event) => updateSearch(event.target.value)}
+        placeholder="Search products, brands, or categories"
+        aria-label="Search products, brands, or categories"
+      />
+    </form>
+  );
+
   return (
     <>
       <div className="announcement">
         A little more beauty in every day <span aria-hidden>✦</span> Made for your moments
       </div>
       <header className="site-header">
-        <div className="header-inner container">
+        <div className={`header-inner container${isHome ? " has-home-search" : ""}`}>
           <button
             className="icon-button mobile-only"
             onClick={() => setOpen(!open)}
@@ -38,6 +105,7 @@ export function Header() {
           <Link href="/" className="logo" aria-label="Emmac Beauty home">
             <Logo />
           </Link>
+          {isHome && searchForm}
           <nav className={`main-nav ${open ? "is-open" : ""}`} aria-label="Main navigation">
             {links.map((link) => (
               <Link
@@ -51,15 +119,29 @@ export function Header() {
             ))}
           </nav>
           <div className="header-actions">
-            <button
-              className="icon-button"
-              onClick={() => setSearch(!search)}
-              aria-label="Search products"
+            {!isHome && !isShop && (
+              <button
+                className="icon-button"
+                onClick={() => {
+                  if (searchTimer.current) clearTimeout(searchTimer.current);
+                  searchTimer.current = null;
+                  setSearchOpenPath(searchOpen ? null : pathname);
+                }}
+                aria-label={searchOpen ? "Close search" : "Search products"}
+              >
+                {searchOpen ? <X size={21} /> : <Search size={21} />}
+              </button>
+            )}
+            <Link
+              className="account-link"
+              href="/account"
+              aria-label={user ? `Your account, ${accountName}` : "Sign in"}
+              title={accountName}
             >
-              <Search size={21} />
-            </button>
-            <Link className="icon-button hide-mobile" href="/account" aria-label="Your account">
-              <UserRound size={21} />
+              <span className="account-avatar" aria-hidden="true">
+                {user ? avatarInitials : <UserRound size={19} />}
+              </span>
+              <span className="account-name">{accountName}</span>
             </Link>
             <Link
               className="icon-button bag-icon"
@@ -80,19 +162,8 @@ export function Header() {
             </Link>
           </div>
         </div>
-        {search && (
-          <form className="search-bar container" action="/shop" onSubmit={() => setSearch(false)}>
-            <Search size={20} />
-            <input
-              autoFocus
-              name="q"
-              placeholder="Search skincare, makeup, brands..."
-              aria-label="Search products"
-            />
-            <button className="text-button" type="submit">
-              Search
-            </button>
-          </form>
+        {!isHome && !isShop && searchOpen && (
+          <div className="header-search-shell">{searchForm}</div>
         )}
       </header>
     </>

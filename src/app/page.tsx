@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, CircleHelp, MapPin, ShoppingBag, Smartphone } from "lucide-react";
 import { HomeHero } from "@/components/home-hero";
+import { HomeShelf, type Shelf } from "@/components/home-shelf";
 import { ProductCard } from "@/components/product-card";
 import { JsonLd } from "@/components/json-ld";
 import { getPublic } from "@/lib/server-api";
@@ -19,10 +20,12 @@ const fallbackImages: Record<string, string> = {
 };
 
 export default async function Home() {
-  const [categoriesResult, facets, productsResult] = await Promise.all([
+  const [categoriesResult, facets, productsResult, shelvesResult] = await Promise.all([
     getPublic<Category[]>("categories?level=1"),
     getPublic<CatalogFacets>("products/facets"),
     getPublic<Page<Product>>("products?sort=newest&limit=4"),
+    // New arrivals, trending, bestsellers, on sale…: the shelves staff arrange in the admin.
+    getPublic<Shelf[]>("collections?limit=12"),
   ]);
 
   const categoryDetails = new Map(categoriesResult?.map((category) => [category.slug, category]));
@@ -55,6 +58,9 @@ export default async function Home() {
     );
   });
   const products = productsResult?.items ?? [];
+  const shelves = (shelvesResult ?? []).filter((shelf) => shelf.products?.length > 0);
+  // The home shelves (new arrivals, trending…) are hidden for now. Set to false to show them.
+  const shelvesHidden = true;
 
   return (
     <>
@@ -117,7 +123,7 @@ export default async function Home() {
               </div>
               <Link
                 href="/shop"
-                className="inline-flex items-center gap-1.5 text-sm font-semibold text-emmac-rose hover:text-emmac-berry"
+                className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-emmac-rose hover:text-emmac-berry"
               >
                 View all products <ArrowRight size={16} aria-hidden="true" />
               </Link>
@@ -131,7 +137,7 @@ export default async function Home() {
                     href={`/shop?category=${encodeURIComponent(category.slug)}`}
                     className="group overflow-hidden rounded-xl border border-emmac-line bg-emmac-paper transition-[border-color,box-shadow] hover:border-emmac-pink hover:shadow-[0_8px_22px_#6b263e12] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emmac-rose"
                   >
-                    <div className="relative aspect-[3/2] overflow-hidden bg-emmac-pale">
+                    <div className="relative aspect-3/2 overflow-hidden bg-emmac-pale">
                       {category.imageUrl ? (
                         <Image
                           src={category.imageUrl}
@@ -174,54 +180,61 @@ export default async function Home() {
           </section>
         )}
 
-        <section className="mt-14 sm:mt-18" aria-labelledby="home-products-heading">
-          <div className="mb-5 flex flex-wrap items-end justify-between gap-3 sm:mb-6">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[0.16em] text-emmac-rose">
-                Browse the collection
-              </p>
-              <h2
-                id="home-products-heading"
-                className="mt-1 font-emmac-display text-[clamp(1.8rem,2.8vw,2.4rem)] leading-tight text-emmac-berry"
-              >
-                Fresh in the shop
-              </h2>
-              <p className="mt-1.5 text-sm text-emmac-muted sm:text-base">
-                Take a closer look at our latest beauty finds.
-              </p>
-            </div>
-            <Link
-              href="/shop"
-              className="inline-flex items-center gap-1.5 text-sm font-semibold text-emmac-rose hover:text-emmac-berry"
-            >
-              Shop all <ArrowRight size={16} aria-hidden="true" />
-            </Link>
-          </div>
-          {products.length > 0 ? (
-            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-              {products.map((product) => (
-                <ProductCard key={product.id} product={product} />
-              ))}
-            </div>
-          ) : (
-            <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-emmac-line bg-emmac-paper p-6 sm:p-8">
+        {shelves.map((shelf) => (
+          <HomeShelf key={shelf.id} shelf={shelf} hidden={shelvesHidden} />
+        ))}
+
+        {/* While the shelves are hidden, or there are none, show the newest products. */}
+        {(shelvesHidden || shelves.length === 0) && (
+          <section className="mt-14 sm:mt-18" aria-labelledby="home-products-heading">
+            <div className="mb-5 flex flex-wrap items-end justify-between gap-3 sm:mb-6">
               <div>
-                <h3 className="font-emmac-display text-2xl text-emmac-berry">
-                  Our collection is coming together.
-                </h3>
-                <p className="mt-2 text-sm text-emmac-muted">
-                  Explore the shop as new beauty essentials arrive.
+                <p className="text-xs font-bold uppercase tracking-[0.16em] text-emmac-rose">
+                  Browse the collection
+                </p>
+                <h2
+                  id="home-products-heading"
+                  className="mt-1 font-emmac-display text-[clamp(1.8rem,2.8vw,2.4rem)] leading-tight text-emmac-berry"
+                >
+                  Fresh in the shop
+                </h2>
+                <p className="mt-1.5 text-sm text-emmac-muted sm:text-base">
+                  Take a closer look at our latest beauty finds.
                 </p>
               </div>
               <Link
                 href="/shop"
-                className="inline-flex items-center gap-2 text-sm font-semibold text-emmac-rose"
+                className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-emmac-rose hover:text-emmac-berry"
               >
-                Visit the shop <ArrowRight size={16} aria-hidden="true" />
+                Shop all <ArrowRight size={16} aria-hidden="true" />
               </Link>
             </div>
-          )}
-        </section>
+            {products.length > 0 ? (
+              <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+                {products.map((product) => (
+                  <ProductCard key={product.id} product={product} />
+                ))}
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-emmac-line bg-emmac-paper p-6 sm:p-8">
+                <div>
+                  <h3 className="font-emmac-display text-2xl text-emmac-berry">
+                    Our collection is coming together.
+                  </h3>
+                  <p className="mt-2 text-sm text-emmac-muted">
+                    Explore the shop as new beauty essentials arrive.
+                  </p>
+                </div>
+                <Link
+                  href="/shop"
+                  className="inline-flex items-center gap-2 text-sm font-semibold text-emmac-rose"
+                >
+                  Visit the shop <ArrowRight size={16} aria-hidden="true" />
+                </Link>
+              </div>
+            )}
+          </section>
+        )}
 
         <section
           id="how-it-works"

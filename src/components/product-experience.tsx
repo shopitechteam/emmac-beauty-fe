@@ -508,7 +508,7 @@ export function ProductExperience({
           </div>
           <button
             type="button"
-            className="inline-flex min-h-12 min-w-[138px] items-center justify-center gap-2 rounded-lg bg-emmac-berry px-4 text-sm font-semibold text-white transition-colors hover:bg-emmac-ink disabled:bg-emmac-pale disabled:text-emmac-muted"
+            className="inline-flex min-h-12 min-w-34.5 items-center justify-center gap-2 rounded-lg bg-emmac-berry px-4 text-sm font-semibold text-white transition-colors hover:bg-emmac-ink disabled:bg-emmac-pale disabled:text-emmac-muted"
             disabled={!available || cartPending || add.isPending || isInBag}
             onClick={(event) => add.mutate({ destination: "bag", source: event.currentTarget })}
           >

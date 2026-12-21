@@ -22,6 +22,7 @@ import { PaymentActivity, PaymentStatus, paymentPollInterval } from "@/component
 function heading(order: Order) {
   if (order.payment.status === "failed") return "Your payment was not completed";
   if (order.status === "cancelled") return "This order was cancelled";
+  if (order.status === "returned") return "Your order was returned";
   if (order.payment.method === "mpesa" && order.payment.status === "pending")
     return "Confirm your M-Pesa payment";
   if (order.payment.status === "needs_review") return "We are checking your payment";
@@ -33,7 +34,7 @@ function heading(order: Order) {
 function HeaderIcon({ order }: { order: Order }) {
   if (order.payment.status === "failed") return <XCircle size={30} />;
   const settled = order.payment.method === "cod" || order.payment.status === "paid";
-  return order.status !== "cancelled" && settled ? (
+  return order.status !== "cancelled" && order.status !== "returned" && settled ? (
     <CheckCircle2 size={30} />
   ) : (
     <Clock3 size={30} />
@@ -72,7 +73,16 @@ export default function OrderPage() {
     },
   });
   const canCancel =
-    order?.payment.method === "cod" && ["pending", "processing"].includes(order.status);
+    order?.payment.method === "cod" &&
+    order.payment.status !== "paid" &&
+    ["pending", "processing"].includes(order.status);
+  const closed = order?.status === "cancelled" || order?.status === "returned";
+  const refundDue = order?.refundDue ?? 0;
+  const refunds = order?.payment.refunds ?? [];
+  const refunded = order?.payment.refundedTotal ?? 0;
+  const shipment = order?.delivery.shipment;
+  const attempts = order?.delivery.attempts ?? [];
+  const lastAttempt = attempts[attempts.length - 1];
   const active =
     order?.status === "delivered"
       ? 3
@@ -103,11 +113,14 @@ export default function OrderPage() {
             <p>
               {order.status === "cancelled"
                 ? order.cancellationReason || "This order will not be delivered."
-                : order.payment.method === "cod"
-                  ? "Pay by M-Pesa or cash when you collect your order at our shop."
-                  : order.payment.status === "pending"
-                    ? "Complete the M-Pesa prompt on your phone to confirm payment."
-                    : "We will keep you updated as your order progresses."}
+                : order.status === "returned"
+                  ? order.returns?.[order.returns.length - 1]?.reason ||
+                    "The items came back to our shop."
+                  : order.payment.method === "cod"
+                    ? "Pay by M-Pesa or cash when you collect your order at our shop."
+                    : order.payment.status === "pending"
+                      ? "Complete the M-Pesa prompt on your phone to confirm payment."
+                      : "We will keep you updated as your order progresses."}
             </p>
           </div>
           <PaymentStatus
@@ -122,7 +135,46 @@ export default function OrderPage() {
           )}
           <div className="flow-grid order-flow-grid">
             <div>
-              {order.status !== "cancelled" && (
+              {(refundDue > 0 || refunds.length > 0) && (
+                <section className="flow-panel" aria-live="polite">
+                  <h2>Your refund</h2>
+                  {refundDue > 0 && (
+                    <p className="mt-2 text-sm">
+                      We owe you <strong>{money(refundDue)}</strong>.{" "}
+                      {order.payment.method === "mpesa"
+                        ? `We will send it to your M-Pesa${order.payment.phone ? ` (${order.payment.phone})` : ""} and show it here once sent.`
+                        : "Collect it at our shop, or call us to arrange M-Pesa."}
+                    </p>
+                  )}
+                  {refunds.map((r) => (
+                    <p key={r.id} className="mt-2 flex items-start gap-2 text-sm">
+                      <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-emerald-700" />
+                      <span>
+                        {money(r.amount)} refunded{" "}
+                        {r.method === "mpesa"
+                          ? `to your M-Pesa, transaction ${r.reference}`
+                          : "in cash at our shop"}{" "}
+                        on{" "}
+                        {new Date(r.at).toLocaleDateString("en-KE", {
+                          day: "numeric",
+                          month: "short",
+                        })}
+                        .
+                      </span>
+                    </p>
+                  ))}
+                </section>
+              )}
+              {order.status === "shipped" && lastAttempt && (
+                <section className="flow-panel" role="status">
+                  <h2>We could not deliver your order</h2>
+                  <p className="mt-2 text-sm">
+                    {lastAttempt.message} We will call you to arrange another delivery
+                    {shipment?.riderPhone ? `, or call your rider on ${shipment.riderPhone}` : ""}.
+                  </p>
+                </section>
+              )}
+              {!closed && (
                 <section className="flow-panel order-progress">
                   <h2>What happens next</h2>
                   <ol>
@@ -207,6 +259,27 @@ export default function OrderPage() {
                     .join(", ")}
                 </p>
                 <p>{order.delivery.address.phone}</p>
+                {shipment &&
+                  (shipment.carrier || shipment.riderName || shipment.trackingNumber) && (
+                    <div className="mt-3 border-t border-emmac-line pt-3 text-sm">
+                      <p className="flex items-center gap-2 font-semibold">
+                        <Truck size={16} />{" "}
+                        {shipment.carrier ? `Sent with ${shipment.carrier}` : "On its way"}
+                      </p>
+                      {shipment.riderName && <p>Rider: {shipment.riderName}</p>}
+                      {shipment.riderPhone && (
+                        <p>
+                          <a
+                            href={`tel:${shipment.riderPhone}`}
+                            className="font-semibold underline underline-offset-4"
+                          >
+                            Call {shipment.riderPhone}
+                          </a>
+                        </p>
+                      )}
+                      {shipment.trackingNumber && <p>Tracking number: {shipment.trackingNumber}</p>}
+                    </div>
+                  )}
               </section>
             </div>
             <aside className="flow-summary order-receipt">
@@ -240,6 +313,12 @@ export default function OrderPage() {
                 <strong>Total</strong>
                 <strong>{money(order.totals.total)}</strong>
               </div>
+              {refunded > 0 && (
+                <div>
+                  <span>Refunded</span>
+                  <strong>−{money(refunded)}</strong>
+                </div>
+              )}
               <Link href="/shop" className="button button-outline full-width">
                 Continue shopping <ArrowRight size={17} />
               </Link>

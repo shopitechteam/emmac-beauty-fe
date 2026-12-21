@@ -28,7 +28,6 @@ export default async function Shop({ searchParams }: { searchParams: Promise<Cat
   return (
     <>
       <ShopGrid
-        key={productQuery(params)}
         initial={products}
         facets={resolvedFacets}
         filters={params}

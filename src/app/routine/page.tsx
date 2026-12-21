@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { ArrowLeft } from "lucide-react";
+import { BackLink } from "@/components/back-link";
 import { RoutineChat } from "@/components/routine-chat";
 
 export const metadata: Metadata = {
@@ -15,8 +17,8 @@ export default async function RoutinePage({
 }) {
   const { for: audience } = await searchParams;
   return (
-    <>
-      <div className="page-intro">
+    <div className="routine-route">
+      <div className="page-intro routine-desktop-intro">
         <div className="container">
           <span className="eyebrow">Find your routine</span>
           <h1>
@@ -28,9 +30,14 @@ export default async function RoutinePage({
           </p>
         </div>
       </div>
+      <div className="routine-mobile-back">
+        <BackLink fallback={audience === "him" ? "/about" : "/"}>
+          <ArrowLeft size={20} aria-hidden /> Back
+        </BackLink>
+      </div>
       <section className="container routine-page section">
         <RoutineChat audience={audience === "him" || audience === "her" ? audience : undefined} />
       </section>
-    </>
+    </div>
   );
 }

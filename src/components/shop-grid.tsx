@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { apiRequest } from "@/lib/client-api";
 import { productQuery, type CatalogFilters } from "@/lib/catalog-query";
 import { money } from "@/lib/site";
@@ -50,10 +50,23 @@ export function ShopGrid({
 }) {
   const router = useRouter();
   const [query, setQuery] = useState(filters.q || "");
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const previousSearch = useRef(filters.q || "");
   const [min, setMin] = useState(filters.min || "");
   const [max, setMax] = useState(filters.max || "");
   const [filterOpen, setFilterOpen] = useState(false);
   const [draft, setDraft] = useState<CatalogFilters>(filters);
+  useEffect(() => {
+    const nextSearch = filters.q || "";
+    setQuery((current) => (current === previousSearch.current ? nextSearch : current));
+    previousSearch.current = nextSearch;
+  }, [filters.q]);
+  useEffect(
+    () => () => {
+      if (searchTimer.current) clearTimeout(searchTimer.current);
+    },
+    [],
+  );
   const key = ["products", productQuery(filters)];
   const { data, isPending, isError, hasNextPage, fetchNextPage, isFetchingNextPage } =
     useInfiniteQuery({
@@ -101,11 +114,24 @@ export function ShopGrid({
     ...(filters.sale ? [{ key: "sale" as const, label: "On sale" }] : []),
   ];
 
-  function go(next: CatalogFilters) {
+  function go(next: CatalogFilters, replace = false) {
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+    searchTimer.current = null;
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(next)) if (value) params.set(key, value);
     setFilterOpen(false);
-    router.push(`/shop${params.size ? `?${params}` : ""}`);
+    const href = `/shop${params.size ? `?${params}` : ""}`;
+    if (replace) router.replace(href, { scroll: false });
+    else router.push(href);
+  }
+  function updateSearch(value: string) {
+    setQuery(value);
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+    searchTimer.current = setTimeout(() => {
+      searchTimer.current = null;
+      const nextSearch = value.trim();
+      if (nextSearch !== (filters.q || "")) go({ ...filters, q: nextSearch }, true);
+    }, 400);
   }
   function change(patch: Partial<CatalogFilters>) {
     if (filterOpen) setDraft((current) => ({ ...current, ...patch }));
@@ -367,11 +393,10 @@ export function ShopGrid({
               <Search size={18} />
               <input
                 value={query}
-                onChange={(event) => setQuery(event.target.value)}
+                onChange={(event) => updateSearch(event.target.value)}
                 placeholder="Search products or brands"
                 aria-label="Search products or brands"
               />
-              <button type="submit">Search</button>
             </form>
             <button type="button" className="browse-filter-toggle" onClick={openFilters}>
               <SlidersHorizontal size={17} /> Filters{" "}
@@ -384,7 +409,7 @@ export function ShopGrid({
                   <button
                     type="button"
                     aria-label="Sort products"
-                    className="flex min-h-12 min-w-[170px] items-center justify-between gap-2 rounded-lg border border-emmac-line bg-emmac-paper px-3 text-sm font-medium text-emmac-ink transition-colors hover:border-emmac-rose/50 focus-visible:outline-2 focus-visible:outline-emmac-rose"
+                    className="flex min-h-12 min-w-42.5 items-center justify-between gap-2 rounded-lg border border-emmac-line bg-emmac-paper px-3 text-sm font-medium text-emmac-ink transition-colors hover:border-emmac-rose/50 focus-visible:outline-2 focus-visible:outline-emmac-rose"
                   >
                     {SORT_OPTIONS.find((item) => item.value === (filters.sort || "newest"))
                       ?.label || "Newest"}
@@ -453,7 +478,7 @@ export function ShopGrid({
                   key={i}
                   className="overflow-hidden rounded-xl border border-emmac-line bg-emmac-paper"
                 >
-                  <div className="aspect-[5/4] animate-pulse bg-emmac-pale" />
+                  <div className="aspect-5/4 animate-pulse bg-emmac-pale" />
                   <div className="space-y-2 p-3">
                     <div className="h-2 w-1/3 animate-pulse rounded bg-emmac-pale" />
                     <div className="h-3 w-4/5 animate-pulse rounded bg-emmac-pale" />

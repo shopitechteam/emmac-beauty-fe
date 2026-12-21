@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, HeartHandshake, PackageCheck, Smartphone, Truck } from "lucide-react";
+import { RoutineLauncher } from "@/components/routine-launcher";
 export const metadata: Metadata = {
   title: "Our story",
   description:
@@ -107,9 +108,7 @@ export default function AboutPage() {
             Not sure where to start? Ask us. No jargon and no judgement, just honest advice and
             something that works.
           </p>
-          <Link href="/routine?for=him" className="button button-dark">
-            Find your routine <ArrowRight size={17} />
-          </Link>
+          <RoutineLauncher audience="him" />
         </div>
       </section>
       <section className="about-promises section" aria-labelledby="promise-heading">

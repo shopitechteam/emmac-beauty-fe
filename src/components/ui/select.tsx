@@ -47,7 +47,7 @@ function SelectContent({
         data-slot="select-content"
         position={position}
         className={cn(
-          "z-50 max-h-[min(320px,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-lg border border-emmac-line bg-emmac-paper text-emmac-ink shadow-xl",
+          "z-50 max-h-[min(320px,var(--radix-select-content-available-height))] min-w-(--radix-select-trigger-width) overflow-hidden rounded-lg border border-emmac-line bg-emmac-paper text-emmac-ink shadow-xl",
           className,
         )}
         {...props}
@@ -73,7 +73,7 @@ function SelectItem({
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        "relative flex min-h-10 cursor-default items-center rounded-md py-2 pr-9 pl-3 text-sm outline-none select-none focus:bg-emmac-pale focus:text-emmac-berry data-[disabled]:pointer-events-none data-[disabled]:opacity-45",
+        "relative flex min-h-10 cursor-default items-center rounded-md py-2 pr-9 pl-3 text-sm outline-none select-none focus:bg-emmac-pale focus:text-emmac-berry data-disabled:pointer-events-none data-disabled:opacity-45",
         className,
       )}
       {...props}
