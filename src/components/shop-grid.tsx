@@ -16,6 +16,7 @@ import { useEffect, useRef, useState } from "react";
 import { apiRequest } from "@/lib/client-api";
 import { productQuery, type CatalogFilters } from "@/lib/catalog-query";
 import { categoryPath, money } from "@/lib/site";
+import { BackToTop } from "@/components/back-to-top";
 import { ProductCard } from "@/components/product-card";
 import {
   DropdownMenu,
@@ -73,16 +74,41 @@ export function ShopGrid({
     [],
   );
   const key = ["products", productQuery(filters)];
-  const { data, isPending, isError, hasNextPage, fetchNextPage, isFetchingNextPage } =
-    useInfiniteQuery({
-      queryKey: key,
-      initialPageParam: 1,
-      queryFn: ({ pageParam }) =>
-        apiRequest<Page<Product>>(`products?${productQuery(filters, pageParam)}`),
-      getNextPageParam: (last) => (last.meta.hasNextPage ? last.meta.page + 1 : undefined),
-      initialData: initial ? { pages: [initial], pageParams: [1] } : undefined,
-      retry: 1,
-    });
+  const {
+    data,
+    isPending,
+    isError,
+    hasNextPage,
+    fetchNextPage,
+    isFetching,
+    isFetchingNextPage,
+    isFetchNextPageError,
+  } = useInfiniteQuery({
+    queryKey: key,
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) =>
+      apiRequest<Page<Product>>(`products?${productQuery(filters, pageParam)}`),
+    getNextPageParam: (last) => (last.meta.hasNextPage ? last.meta.page + 1 : undefined),
+    initialData: initial ? { pages: [initial], pageParams: [1] } : undefined,
+    retry: 1,
+  });
+  const layout = useRef<HTMLDivElement>(null);
+  const loadMore = useRef<HTMLButtonElement>(null);
+  // Infinite scroll: fetch the next page shortly before its button comes into
+  // view. After a failure it stops, and the button becomes a manual retry.
+  const autoLoad = hasNextPage && !isFetching && !isFetchNextPageError;
+  useEffect(() => {
+    const target = loadMore.current;
+    if (!autoLoad || !target) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) void fetchNextPage();
+      },
+      { rootMargin: "0px 0px 600px 0px" },
+    );
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [autoLoad, fetchNextPage]);
   const items = data?.pages.flatMap((page) => page.items) || [];
   const total = data?.pages[0]?.meta.total ?? 0;
   const selected = filterOpen ? draft : filters;
@@ -136,8 +162,12 @@ export function ShopGrid({
     cancelSearchTimer();
     setFilterOpen(false);
     const href = hrefFor(next);
+    // Filters stay on screen while scrolling, so return to the start of the
+    // results rather than the top of the page, and only when they are above.
+    if (layout.current && layout.current.getBoundingClientRect().top < 0)
+      layout.current.scrollIntoView({ behavior: "instant", block: "start" });
     if (replace) router.replace(href, { scroll: false });
-    else router.push(href);
+    else router.push(href, { scroll: false });
   }
   function updateSearch(value: string) {
     setQuery(value);
@@ -224,7 +254,7 @@ export function ShopGrid({
           ))}
         </nav>
       )}
-      <div className="browse-layout">
+      <div className="browse-layout" ref={layout}>
         {filterOpen && (
           <button
             type="button"
@@ -514,15 +544,24 @@ export function ShopGrid({
                   <ProductCard key={product.id} product={product} />
                 ))}
               </div>
-              {hasNextPage && (
+              {hasNextPage ? (
                 <button
+                  ref={loadMore}
                   type="button"
                   className="button button-outline load-more"
                   disabled={isFetchingNextPage}
                   onClick={() => fetchNextPage()}
                 >
-                  {isFetchingNextPage ? "Loading…" : "See more beauty"}
+                  {isFetchingNextPage
+                    ? "Loading…"
+                    : isFetchNextPageError
+                      ? "Couldn’t load more. Try again"
+                      : "See more beauty"}
                 </button>
+              ) : (
+                (data?.pages.length ?? 0) > 1 && (
+                  <p className="shop-end">You’ve seen all {total} finds.</p>
+                )
               )}
             </>
           ) : (
@@ -549,6 +588,7 @@ export function ShopGrid({
           )}
         </section>
       </div>
+      <BackToTop />
     </div>
   );
 }
