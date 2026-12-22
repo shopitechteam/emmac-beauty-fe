@@ -11,8 +11,8 @@ import { Logo } from "@/components/logo";
 const links = [
   { href: "/shop", label: "Shop all" },
   { href: "/shop?sort=newest", label: "New arrivals" },
-  { href: "/shop?category=skincare", label: "Skincare" },
-  { href: "/shop?category=makeup", label: "Makeup" },
+  { href: "/shop/skincare", label: "Skincare" },
+  { href: "/shop/makeup", label: "Makeup" },
   { href: "/about", label: "Our story" },
 ];
 export function Header() {
@@ -22,7 +22,7 @@ export function Header() {
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pathname = usePathname();
   const isHome = pathname === "/";
-  const isShop = pathname === "/shop";
+  const isShop = pathname === "/shop" || pathname.startsWith("/shop/");
   const searchOpen = searchOpenPath === pathname;
   const router = useRouter();
   const { data: cart } = useQuery({ queryKey: ["cart"], queryFn: () => apiRequest<Cart>("cart") });
@@ -39,9 +39,12 @@ export function Header() {
     ? `${user.firstName?.[0] || ""}${user.lastName?.[0] || ""}`.toUpperCase() ||
       user.email.slice(0, 1).toUpperCase()
     : "";
-  useEffect(() => () => {
-    if (searchTimer.current) clearTimeout(searchTimer.current);
-  }, []);
+  useEffect(
+    () => () => {
+      if (searchTimer.current) clearTimeout(searchTimer.current);
+    },
+    [],
+  );
   useEffect(() => {
     if (searchTimer.current) clearTimeout(searchTimer.current);
     searchTimer.current = null;
@@ -60,9 +63,7 @@ export function Header() {
   function updateSearch(value: string) {
     setSearchQuery(value);
     if (searchTimer.current) clearTimeout(searchTimer.current);
-    searchTimer.current = value.trim()
-      ? setTimeout(() => navigateToSearch(value), 400)
-      : null;
+    searchTimer.current = value.trim() ? setTimeout(() => navigateToSearch(value), 400) : null;
   }
 
   const searchForm = (

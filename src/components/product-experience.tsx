@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { useRef, useState } from "react";
 import { apiRequest } from "@/lib/client-api";
-import { money } from "@/lib/site";
+import { canOptimizeImage, money } from "@/lib/site";
 import { flyToBag } from "@/lib/fly-to-bag";
 import type {
   Cart,
@@ -113,6 +113,15 @@ export function ProductExperience({
     ...images.map((src) => ({ kind: "image" as const, src, poster: src })),
   ];
   const slide = slides[currentImage] ?? slides[0];
+  // Alt text staff wrote for each picture, when it says more than the bare product name.
+  const fallbackAlt = `${product.name} by ${product.brand}`;
+  const altFor = (src: string) => {
+    const written = product.variants
+      ?.flatMap((variant) => variant.images ?? [])
+      .find((image) => image.url === src)
+      ?.alt?.trim();
+    return written && written.toLowerCase() !== product.name.toLowerCase() ? written : fallbackAlt;
+  };
   const specifications =
     product.specifications?.flatMap((spec, index) =>
       typeof spec.key === "string" && typeof spec.value === "string"
@@ -195,10 +204,11 @@ export function ProductExperience({
               >
                 <Image
                   src={slide.src}
-                  alt={`${product.name} by ${product.brand}`}
+                  alt={altFor(slide.src)}
                   fill
-                  unoptimized
-                  priority
+                  unoptimized={!canOptimizeImage(slide.src)}
+                  preload
+                  fetchPriority="high"
                   sizes="(max-width: 800px) 100vw, 56vw"
                 />
                 <span>
@@ -233,7 +243,13 @@ export function ProductExperience({
                   aria-current={index === currentImage ? "true" : undefined}
                 >
                   {item.poster ? (
-                    <Image src={item.poster} alt="" fill unoptimized sizes="80px" />
+                    <Image
+                      src={item.poster}
+                      alt=""
+                      fill
+                      unoptimized={!canOptimizeImage(item.poster)}
+                      sizes="80px"
+                    />
                   ) : (
                     <Play size={21} />
                   )}
@@ -453,19 +469,18 @@ export function ProductExperience({
             <div>
               <strong>Nyahururu and surroundings</strong>
               <span>Free</span>
-              <p>Free delivery on every order.</p>
+              <p>Free delivery on every order, the same day.</p>
             </div>
             <div>
               <strong>Nyeri, Nakuru, Rumuruti, Ol Kalou and Gilgil</strong>
               <span>Free over KSh 1,500</span>
-              <p>Free delivery on orders worth over KSh 1,500.</p>
+              <p>KSh 200, or free on orders of KSh 1,500 or more. Arrives in 1–2 days.</p>
             </div>
             <div>
               <strong>Other areas</strong>
               <span>Orders over KSh 5,000</span>
               <p>
-                We deliver to other areas for orders worth over KSh 5,000, depending on your
-                location.
+                Courier delivery for KSh 350 on orders of KSh 5,000 or more. Arrives in 3–5 days.
               </p>
             </div>
           </div>
@@ -553,9 +568,9 @@ export function ProductExperience({
             ) : (
               <Image
                 src={slide.src}
-                alt={`${product.name} by ${product.brand}`}
+                alt={altFor(slide.src)}
                 fill
-                unoptimized
+                unoptimized={!canOptimizeImage(slide.src)}
                 sizes="90vw"
               />
             )}

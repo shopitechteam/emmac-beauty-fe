@@ -597,7 +597,7 @@ body {
   color: #e5cdd1;
   margin: 23px 0 0;
 }
-.footer-grid h3 {
+.footer-grid h2 {
   font-family: var(--sans);
   font-size: var(--text-meta);
   text-transform: uppercase;
@@ -1225,7 +1225,19 @@ body {
   border-bottom: 1px solid var(--line);
   padding: 26px 0;
 }
-.faq-list h2 {
+.faq-list section + section {
+  margin-top: 46px;
+}
+.faq-list section > h2 {
+  font-family: var(--sans);
+  font-size: var(--text-meta);
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--rose);
+  margin: 0;
+}
+.faq-list h3 {
   font-family: var(--serif);
   font-size: 27px;
   margin: 0 0 12px;

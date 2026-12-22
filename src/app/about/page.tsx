@@ -1,20 +1,33 @@
-import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, HeartHandshake, PackageCheck, Smartphone, Truck } from "lucide-react";
+import { JsonLd } from "@/components/json-ld";
 import { RoutineLauncher } from "@/components/routine-launcher";
-export const metadata: Metadata = {
-  title: "Our story",
-  description:
-    "Emmac is a beauty shop in Nyahururu, Kenya. Skincare, makeup and everyday beauty essentials, with free delivery around Nyahururu, M-Pesa payment and pickup from our shop.",
-  alternates: { canonical: "/about" },
-};
+import { organizationId, pageMetadata, websiteId } from "@/lib/seo";
+import { absoluteUrl } from "@/lib/site";
+
+const description =
+  "Emmac Beauty is a beauty shop in Nyahururu, Kenya. Skincare, makeup and everyday beauty essentials, with free delivery around Nyahururu, M-Pesa payment and pickup from our shop.";
+
+export const metadata = pageMetadata({
+  title: "Our Story: Your Beauty Shop in Nyahururu",
+  description,
+  path: "/about",
+  images: [
+    {
+      url: "/images/our-story.jpg",
+      width: 1672,
+      height: 941,
+      alt: "Holding a jar of cream from the Emmac shelf",
+    },
+  ],
+});
 
 const promises = [
   {
     icon: Truck,
     title: "Free delivery close to home",
-    text: "Free on every order in Nyahururu and its surroundings. Free over KSh 1,500 to Nyeri, Nakuru, Rumuruti, Ol Kalou and Gilgil. Further afield, we deliver orders over KSh 5,000.",
+    text: "Free on every order in Nyahururu and its surroundings. Free over KSh 1,500 to Nyeri, Nakuru, Rumuruti, Ol Kalou and Gilgil. Further afield, a courier delivers orders over KSh 5,000 for KSh 350.",
   },
   {
     icon: Smartphone,
@@ -131,6 +144,19 @@ export default function AboutPage() {
           </Link>
         </div>
       </section>
+      <JsonLd
+        data={{
+          "@type": "AboutPage",
+          "@id": `${absoluteUrl("/about")}#webpage`,
+          url: absoluteUrl("/about"),
+          name: "About Emmac Beauty",
+          description,
+          inLanguage: "en-KE",
+          isPartOf: { "@id": websiteId },
+          about: { "@id": organizationId },
+          primaryImageOfPage: absoluteUrl("/images/our-story.jpg"),
+        }}
+      />
     </>
   );
 }

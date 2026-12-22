@@ -4,10 +4,20 @@ import { ArrowRight, CircleHelp, MapPin, ShoppingBag, Smartphone } from "lucide-
 import { HomeHero } from "@/components/home-hero";
 import { HomeShelf, type Shelf } from "@/components/home-shelf";
 import { ProductCard } from "@/components/product-card";
-import { JsonLd } from "@/components/json-ld";
 import { getPublic } from "@/lib/server-api";
-import { siteUrl } from "@/lib/site";
+import { pageMetadata } from "@/lib/seo";
+import { canOptimizeImage, categoryPath, siteDescription, siteTitle } from "@/lib/site";
 import type { CatalogFacets, Category, Page, ProductCard as Product } from "@/lib/types";
+
+export const metadata = pageMetadata({
+  title: siteTitle,
+  description: siteDescription,
+  path: "/",
+  absoluteTitle: true,
+});
+
+// The home shelves (new arrivals, trending…) are hidden for now. Set to false to show them.
+const shelvesHidden = true;
 
 const fallbackCategories: Category[] = [
   { id: "skincare", name: "Skincare", slug: "skincare", imageUrl: "/images/skincare.jpg" },
@@ -25,7 +35,7 @@ export default async function Home() {
     getPublic<CatalogFacets>("products/facets"),
     getPublic<Page<Product>>("products?sort=newest&limit=4"),
     // New arrivals, trending, bestsellers, on sale…: the shelves staff arrange in the admin.
-    getPublic<Shelf[]>("collections?limit=12"),
+    shelvesHidden ? Promise.resolve(null) : getPublic<Shelf[]>("collections?limit=12"),
   ]);
 
   const categoryDetails = new Map(categoriesResult?.map((category) => [category.slug, category]));
@@ -59,8 +69,6 @@ export default async function Home() {
   });
   const products = productsResult?.items ?? [];
   const shelves = (shelvesResult ?? []).filter((shelf) => shelf.products?.length > 0);
-  // The home shelves (new arrivals, trending…) are hidden for now. Set to false to show them.
-  const shelvesHidden = true;
 
   return (
     <>
@@ -134,7 +142,7 @@ export default async function Home() {
                 return (
                   <Link
                     key={category.id}
-                    href={`/shop?category=${encodeURIComponent(category.slug)}`}
+                    href={categoryPath(category.slug)}
                     className="group overflow-hidden rounded-xl border border-emmac-line bg-emmac-paper transition-[border-color,box-shadow] hover:border-emmac-pink hover:shadow-[0_8px_22px_#6b263e12] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emmac-rose"
                   >
                     <div className="relative aspect-3/2 overflow-hidden bg-emmac-pale">
@@ -143,7 +151,7 @@ export default async function Home() {
                           src={category.imageUrl}
                           alt=""
                           fill
-                          unoptimized
+                          unoptimized={!canOptimizeImage(category.imageUrl)}
                           sizes="(max-width: 640px) 45vw, (max-width: 1024px) 30vw, 23vw"
                           className="object-cover transition-transform duration-300 group-hover:scale-[1.04]"
                         />
@@ -181,7 +189,7 @@ export default async function Home() {
         )}
 
         {shelves.map((shelf) => (
-          <HomeShelf key={shelf.id} shelf={shelf} hidden={shelvesHidden} />
+          <HomeShelf key={shelf.id} shelf={shelf} />
         ))}
 
         {/* While the shelves are hidden, or there are none, show the newest products. */}
@@ -297,19 +305,6 @@ export default async function Home() {
           </div>
         </section>
       </div>
-      <JsonLd
-        data={{
-          "@context": "https://schema.org",
-          "@type": "WebSite",
-          name: "Emmac",
-          url: siteUrl,
-          potentialAction: {
-            "@type": "SearchAction",
-            target: `${siteUrl}/shop?q={search_term_string}`,
-            "query-input": "required name=search_term_string",
-          },
-        }}
-      />
     </>
   );
 }

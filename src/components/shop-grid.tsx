@@ -15,7 +15,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { apiRequest } from "@/lib/client-api";
 import { productQuery, type CatalogFilters } from "@/lib/catalog-query";
-import { money } from "@/lib/site";
+import { categoryPath, money } from "@/lib/site";
 import { ProductCard } from "@/components/product-card";
 import {
   DropdownMenu,
@@ -25,6 +25,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { CatalogFacets, Page, ProductCard as Product } from "@/lib/types";
+
+const defaultIntro = "Skincare, makeup and everyday beauty, thoughtfully gathered for you.";
 
 const EMPTY = { q: "", category: "", brand: "", min: "", max: "", stock: "", sale: "", rating: "" };
 
@@ -43,10 +45,13 @@ export function ShopGrid({
   initial,
   facets,
   filters,
+  intro,
 }: {
   initial: Page<Product> | null;
   facets: CatalogFacets;
   filters: CatalogFilters;
+  /** The line under the heading: the category's own description when it has one. */
+  intro?: string;
 }) {
   const router = useRouter();
   const [query, setQuery] = useState(filters.q || "");
@@ -83,6 +88,7 @@ export function ShopGrid({
   const selected = filterOpen ? draft : filters;
   const category = facets.categories.find((item) => item.slug === selected.category);
   const appliedCategory = facets.categories.find((item) => item.slug === filters.category);
+  const brandName = facets.brands.find((brand) => brand.slug === filters.brand)?.name;
   const rootCategories = facets.categories.filter((item) => item.level === 1);
   const categoryById = new Map(facets.categories.map((item) => [item.id, item]));
   const activeCategoryIds = new Set<string>();
@@ -114,13 +120,22 @@ export function ShopGrid({
     ...(filters.sale ? [{ key: "sale" as const, label: "On sale" }] : []),
   ];
 
-  function go(next: CatalogFilters, replace = false) {
+  /** /shop/skincare?sort=… for a category, /shop?… otherwise. */
+  function hrefFor(next: CatalogFilters) {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(next))
+      if (value && key !== "category") params.set(key, value);
+    const base = next.category ? categoryPath(next.category) : "/shop";
+    return `${base}${params.size ? `?${params}` : ""}`;
+  }
+  function cancelSearchTimer() {
     if (searchTimer.current) clearTimeout(searchTimer.current);
     searchTimer.current = null;
-    const params = new URLSearchParams();
-    for (const [key, value] of Object.entries(next)) if (value) params.set(key, value);
+  }
+  function go(next: CatalogFilters, replace = false) {
+    cancelSearchTimer();
     setFilterOpen(false);
-    const href = `/shop${params.size ? `?${params}` : ""}`;
+    const href = hrefFor(next);
     if (replace) router.replace(href, { scroll: false });
     else router.push(href);
   }
@@ -163,7 +178,7 @@ export function ShopGrid({
   }
 
   return (
-    <main className="container flow-page browse-page shop-rework">
+    <div className="container flow-page browse-page shop-rework">
       <Link href="/" className="flow-back">
         <ArrowLeft size={16} /> Home
       </Link>
@@ -172,9 +187,11 @@ export function ShopGrid({
           <span className="eyebrow">EMMAC BEAUTY / THE COLLECTION</span>
           <h1>
             {category?.name ||
-              (filters.q ? `Results for “${filters.q}”` : "Find your kind of beautiful")}
+              (filters.q
+                ? `Results for “${filters.q}”`
+                : brandName || "Shop skincare, makeup and beauty")}
           </h1>
-          <p>Skincare, makeup and everyday beauty, thoughtfully gathered for you.</p>
+          <p>{intro || defaultIntro}</p>
         </div>
         <div className="shop-hero-note">
           <span>Made for your routine</span>
@@ -184,23 +201,26 @@ export function ShopGrid({
       </header>
       {rootCategories.length > 0 && (
         <nav className="shop-category-rail" aria-label="Shop by category">
-          <button
-            type="button"
+          {/* Real links, so search engines can follow them to each category page. */}
+          <Link
+            href={hrefFor({ ...filters, category: "" })}
             className={!filters.category ? "selected" : ""}
-            onClick={() => go({ ...filters, category: "" })}
+            aria-current={!filters.category ? "page" : undefined}
+            onClick={cancelSearchTimer}
           >
             All beauty
-          </button>
+          </Link>
           {rootCategories.map((item) => (
-            <button
+            <Link
               key={item.id}
-              type="button"
+              href={hrefFor({ ...filters, category: item.slug })}
               className={activeCategoryIds.has(item.id) ? "selected" : ""}
-              onClick={() => go({ ...filters, category: item.slug })}
+              aria-current={filters.category === item.slug ? "page" : undefined}
+              onClick={cancelSearchTimer}
             >
               {item.name}
               <span>{item.count}</span>
-            </button>
+            </Link>
           ))}
         </nav>
       )}
@@ -529,6 +549,6 @@ export function ShopGrid({
           )}
         </section>
       </div>
-    </main>
+    </div>
   );
 }

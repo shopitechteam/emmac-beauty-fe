@@ -44,6 +44,7 @@ export default function CartPage() {
     mutationFn: (id: string) => apiRequest<Cart>(`cart/items/${id}`, { method: "DELETE" }),
     onSuccess: (next) => client.setQueryData(["cart"], next),
   });
+  // Nyahururu delivery is always free; this is what the nearby towns need.
   const amountToFree =
     cart?.totals.amountToFreeDelivery ?? Math.max(0, 1500 - (cart?.totals.subtotal ?? 0));
   const items = cartQuantity(cart);
@@ -88,8 +89,8 @@ export default function CartPage() {
             <Truck size={19} />
             <span>
               {amountToFree > 0
-                ? `Add ${money(amountToFree)} more for free delivery`
-                : "Your order qualifies for free delivery"}
+                ? `Free delivery in Nyahururu. Add ${money(amountToFree)} more for free delivery to Nyeri, Nakuru, Rumuruti, Ol Kalou and Gilgil`
+                : "Free delivery in Nyahururu, Nyeri, Nakuru, Rumuruti, Ol Kalou and Gilgil"}
             </span>
             <div className="cart-progress-track">
               <span style={{ width: `${Math.min(100, (cart.totals.subtotal / 1500) * 100)}%` }} />

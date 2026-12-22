@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Star } from "lucide-react";
 import type { ProductCard as ProductCardType } from "@/lib/types";
-import { money } from "@/lib/site";
+import { canOptimizeImage, money } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
 export function ProductCard({
@@ -35,9 +35,9 @@ export function ProductCard({
         {product.imageUrl ? (
           <Image
             src={product.imageUrl}
-            alt={product.name}
+            alt={product.brand ? `${product.name} by ${product.brand}` : product.name}
             fill
-            unoptimized
+            unoptimized={!canOptimizeImage(product.imageUrl)}
             className="object-contain p-2 transition-transform duration-300 group-hover:scale-[1.04]"
             sizes="(max-width: 600px) 47vw, (max-width: 1100px) 30vw, 22vw"
           />

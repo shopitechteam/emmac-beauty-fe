@@ -44,7 +44,8 @@ export function HomeHero() {
           src="/images/hero.jpg"
           alt="Woman holding a skincare jar"
           fill
-          priority
+          preload
+          fetchPriority="high"
           sizes="(max-width: 1023px) 100vw, 48vw"
           className="object-cover object-[64%_center]"
         />

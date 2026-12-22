@@ -7,8 +7,10 @@ export type ProductCard = {
   name: string;
   slug: string;
   brand: string;
+  brandSlug?: string;
   imageUrl: string;
   minPrice: number;
+  maxPrice?: number;
   compareAtPrice?: number;
   inStock: boolean;
   stockState?: StockState;
@@ -30,6 +32,8 @@ export type Variant = {
   isActive: boolean;
   isOnRequest: boolean;
   imageUrls: string[];
+  /** The same pictures with the alt text staff wrote for them. */
+  images?: Array<{ url: string; alt?: string }>;
   video?: { url: string; posterUrl?: string } | null;
   attributes: Array<{ name?: string; value?: string }>;
 };
@@ -40,15 +44,24 @@ export type Product = ProductCard & {
   heroImageUrl: string;
   category?: { id: string };
   specifications?: Array<Record<string, string>>;
+  /** Optional overrides staff can set in the admin for search results. */
+  seoTitle?: string;
+  seoDescription?: string;
+  tags?: string[];
+  publishedAt?: string;
+  updatedAt?: string;
 };
 export type Category = {
   id: string;
   name: string;
   slug: string;
   imageUrl?: string;
+  imageAlt?: string;
   description?: string;
   parentId?: string | null;
   level?: number;
+  isActive?: boolean;
+  updatedAt?: string;
 };
 export type CatalogFacets = {
   total: number;
@@ -144,6 +157,12 @@ export type DeliveryOption = {
   price: number;
   eta: string;
   isPickup: boolean;
+  /** Orders with at least this subtotal deliver free; 0 means never free. */
+  freeFrom?: number;
+  /** Smallest subtotal this option accepts; 0 means no minimum. */
+  minOrder?: number;
+  /** Counties (and common town names) served; empty means anywhere. */
+  areas?: string[];
 };
 export type PaymentEvent = {
   type: "prompt_sent" | "prompt_failed" | "paid" | "failed" | "needs_review" | "receipt" | string;

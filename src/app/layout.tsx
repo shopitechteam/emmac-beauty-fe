@@ -6,47 +6,51 @@ import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
 import { Providers } from "@/components/providers";
 import { JsonLd } from "@/components/json-ld";
-import { siteDescription, siteName, siteUrl } from "@/lib/site";
+import { organizationJsonLd, websiteJsonLd, defaultOgImage } from "@/lib/seo";
+import { siteDescription, siteLegalName, siteName, siteTitle, siteUrl } from "@/lib/site";
 // Colours the phone's browser bar to match the top of the site.
 export const viewport: Viewport = { themeColor: "#6b263e" };
+// Defaults for every route. There is deliberately no canonical here: a
+// canonical set in the root layout is inherited by every page that forgets
+// its own (404s included) and points them all at the home page. Pages set
+// their own canonical and Open Graph through pageMetadata() in lib/seo.ts.
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: { default: "Emmac | Beauty for every version of you", template: "%s | Emmac" },
+  title: { default: siteTitle, template: `%s | ${siteName}` },
   description: siteDescription,
-  applicationName: siteName,
-  alternates: { canonical: "/" },
+  applicationName: siteLegalName,
+  formatDetection: { telephone: false, address: false, email: false },
   openGraph: {
     type: "website",
     locale: "en_KE",
-    siteName,
-    title: "Emmac | Beauty for every version of you",
+    siteName: siteLegalName,
+    title: siteTitle,
     description: siteDescription,
-    url: siteUrl,
-    images: [{ url: "/images/hero.jpg", width: 1600, height: 900, alt: "Emmac beauty editorial" }],
+    images: [defaultOgImage],
   },
-  twitter: { card: "summary_large_image" },
-  robots: { index: true, follow: true },
+  twitter: { card: "summary_large_image", title: siteTitle, description: siteDescription },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1 },
+  },
 };
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en-KE">
       <body>
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-100 focus:rounded-lg focus:bg-emmac-berry focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-white"
+        >
+          Skip to content
+        </a>
         <Providers>
           <Header />
           <main id="main">{children}</main>
           <Footer />
         </Providers>
-        <JsonLd
-          data={{
-            "@context": "https://schema.org",
-            "@type": "Organization",
-            name: "Emmac",
-            url: siteUrl,
-            logo: `${siteUrl}/icon.svg`,
-            description: siteDescription,
-            areaServed: { "@type": "Country", name: "Kenya" },
-          }}
-        />
+        <JsonLd data={[organizationJsonLd(), websiteJsonLd()]} />
       </body>
     </html>
   );

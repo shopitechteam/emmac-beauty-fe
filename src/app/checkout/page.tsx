@@ -62,7 +62,7 @@ export default function CheckoutPage() {
     phone: "",
     addressLine: "",
     town: "",
-    county: "Nairobi",
+    county: "",
   });
   const [mpesaPhone, setMpesaPhone] = useState<string | null>(null);
   const selectedSaved =
@@ -86,22 +86,30 @@ export default function CheckoutPage() {
     setAddress({ ...deliveryAddress, [field]: value });
     setSelectedAddressId("new");
   };
-  const isNairobi = ["nairobi", "nairobi city"].includes(
-    deliveryAddress.county.trim().toLowerCase(),
-  );
+  // Zones serve listed counties; until a county is typed, every zone is shown.
+  const county = deliveryAddress.county
+    .trim()
+    .toLowerCase()
+    .replace(/\s+county$/, "");
+  const subtotal = cart?.totals.subtotal ?? 0;
   const options =
-    delivery?.options.filter((item) => isNairobi || !item.id.startsWith("nairobi-")) ?? [];
+    delivery?.options.filter(
+      (item) => !county || !item.areas?.length || item.areas.includes(county),
+    ) ?? [];
+  const meetsMinimum = (item: DeliveryOption) => subtotal >= (item.minOrder ?? 0);
+  const feeFor = (item: DeliveryOption) =>
+    item.freeFrom && subtotal >= item.freeFrom ? 0 : item.price;
   const optionId =
-    options.find((item) => item.id === option)?.id ||
-    options.find((item) => item.id === cart?.deliveryOptionId)?.id ||
-    options[0]?.id ||
+    options.find((item) => item.id === option && meetsMinimum(item))?.id ||
+    options.find((item) => item.id === cart?.deliveryOptionId && meetsMinimum(item))?.id ||
+    options.find(meetsMinimum)?.id ||
     "";
   const selected = options.find((item) => item.id === optionId);
   // Paying in person happens at the shop counter, so delivered orders are M-Pesa only.
   const isPickup = optionId === "pickup";
   const method = isPickup ? chosenMethod : "mpesa";
-  const deliveryFee = selected ? ((cart?.totals.subtotal ?? 0) >= 1500 ? 0 : selected.price) : 0;
-  const grandTotal = (cart?.totals.subtotal ?? 0) + deliveryFee;
+  const deliveryFee = selected ? feeFor(selected) : 0;
+  const grandTotal = subtotal + deliveryFee;
   const currentIndex = steps.findIndex((item) => item.id === step);
   const checkout = useMutation({
     mutationFn: async () => {
@@ -249,7 +257,7 @@ export default function CheckoutPage() {
                               phone: "",
                               addressLine: "",
                               town: "",
-                              county: "Nairobi",
+                              county: "",
                             });
                             setMpesaPhone(null);
                           }}
@@ -342,27 +350,32 @@ export default function CheckoutPage() {
                       <PackageCheck size={22} /> Delivery method
                     </h2>
                     <div className="flow-option-list">
-                      {options.map((item) => (
-                        <label className="flow-option" key={item.id}>
-                          <input
-                            type="radio"
-                            name="delivery"
-                            checked={optionId === item.id}
-                            onChange={() => setOption(item.id)}
-                          />
-                          <span>
-                            <strong>{item.label}</strong>
-                            <small>
-                              {item.description} · {item.eta}
-                            </small>
-                          </span>
-                          <b>
-                            {(cart.totals.subtotal ?? 0) >= 1500 || item.price === 0
-                              ? "Free"
-                              : money(item.price)}
-                          </b>
-                        </label>
-                      ))}
+                      {options.map((item) => {
+                        const allowed = meetsMinimum(item);
+                        return (
+                          <label
+                            className={`flow-option${allowed ? "" : " is-disabled"}`}
+                            key={item.id}
+                          >
+                            <input
+                              type="radio"
+                              name="delivery"
+                              checked={optionId === item.id}
+                              disabled={!allowed}
+                              onChange={() => setOption(item.id)}
+                            />
+                            <span>
+                              <strong>{item.label}</strong>
+                              <small>
+                                {allowed
+                                  ? `${item.description} · ${item.eta}`
+                                  : `Add ${money((item.minOrder ?? 0) - subtotal)} more to use this option`}
+                              </small>
+                            </span>
+                            <b>{feeFor(item) === 0 ? "Free" : money(feeFor(item))}</b>
+                          </label>
+                        );
+                      })}
                     </div>
                   </section>
                 </>
