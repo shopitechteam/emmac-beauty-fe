@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { useRef, useState } from "react";
 import { apiRequest } from "@/lib/client-api";
+import { cartQuantity } from "@/lib/cart";
 import { canOptimizeImage, money } from "@/lib/site";
 import { flyToBag } from "@/lib/fly-to-bag";
 import type {
@@ -36,6 +37,7 @@ import type {
 import { ProductCard as RelatedCard } from "@/components/product-card";
 import { ProductReviews } from "@/components/product-reviews";
 import { PdpStockBadge } from "@/components/pdp-stock-badge";
+import { MobileAppBar } from "@/components/mobile-app-bar";
 import {
   Select,
   SelectContent,
@@ -55,12 +57,14 @@ function variantLabel(variant: Variant) {
 
 export function ProductExperience({
   product,
+  backHref,
   descriptionHtml,
   related,
   reviews,
   reviewStats,
 }: {
   product: Product;
+  backHref: string;
   descriptionHtml: string;
   related: ProductCard[];
   reviews: Page<Review> | null;
@@ -89,6 +93,7 @@ export function ProductExperience({
   const existingLine = cart?.lines.find(
     (line) => line.productId === product.id && line.variantId === selectedId,
   );
+  const bagCount = cartQuantity(cart);
   const isInBag = Boolean(existingLine);
   const images = Array.from(
     new Set(
@@ -182,6 +187,30 @@ export function ProductExperience({
 
   return (
     <>
+      <MobileAppBar
+        title="Product details"
+        titleAs="p"
+        backHref={backHref}
+        endAction={
+          <Link
+            href="/cart"
+            aria-label={
+              bagCount
+                ? `Shopping bag, ${bagCount} ${bagCount === 1 ? "item" : "items"}`
+                : "Shopping bag, empty"
+            }
+            className="relative grid size-11 place-items-center rounded-full text-emmac-berry active:bg-emmac-pale"
+            data-bag-target
+          >
+            <ShoppingBag size={21} aria-hidden="true" />
+            {bagCount > 0 && (
+              <span key={bagCount} className="bag-count" aria-hidden="true">
+                {bagCount > 99 ? "99+" : bagCount}
+              </span>
+            )}
+          </Link>
+        }
+      />
       <section className="container pdp-layout">
         <div className="pdp-gallery">
           <div className="pdp-stage" ref={galleryStage}>
@@ -389,7 +418,7 @@ export function ProductExperience({
                 </button>
                 <button
                   type="button"
-                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border border-emmac-rose bg-emmac-paper px-3 text-sm font-semibold text-emmac-rose transition-colors hover:bg-emmac-pale disabled:border-emmac-line disabled:bg-emmac-pale disabled:text-emmac-muted max-[480px]:col-span-2"
+                  className="pdp-inline-add inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border border-emmac-rose bg-emmac-paper px-3 text-sm font-semibold text-emmac-rose transition-colors hover:bg-emmac-pale disabled:border-emmac-line disabled:bg-emmac-pale disabled:text-emmac-muted max-[480px]:col-span-2"
                   disabled={!available || cartPending || add.isPending || isInBag}
                   onClick={(event) =>
                     add.mutate({ destination: "bag", source: event.currentTarget })
@@ -513,23 +542,27 @@ export function ProductExperience({
       {selected && (
         <div className="pdp-mobile-action-bar">
           <div className="pdp-mobile-action-price">
-            <span>Price</span>
+            <span role="status">{isInBag ? "In your bag" : "Price"}</span>
             <strong>{money(selected.price)}</strong>
-            {isInBag && (
-              <Link href="/cart" className="text-xs font-semibold text-emmac-rose">
-                View bag
-              </Link>
-            )}
           </div>
-          <button
-            type="button"
-            className="inline-flex min-h-12 min-w-34.5 items-center justify-center gap-2 rounded-lg bg-emmac-berry px-4 text-sm font-semibold text-white transition-colors hover:bg-emmac-ink disabled:bg-emmac-pale disabled:text-emmac-muted"
-            disabled={!available || cartPending || add.isPending || isInBag}
-            onClick={(event) => add.mutate({ destination: "bag", source: event.currentTarget })}
-          >
-            {isInBag ? <Check size={18} /> : <ShoppingBag size={18} />}
-            {add.isPending ? "Adding..." : isInBag ? "Added to bag" : "Add to bag"}
-          </button>
+          {isInBag ? (
+            <Link
+              href="/cart"
+              className="inline-flex min-h-12 min-w-34.5 items-center justify-center gap-2 rounded-lg border border-emmac-berry px-4 text-sm font-semibold text-emmac-berry"
+            >
+              <Check size={18} /> View bag
+            </Link>
+          ) : (
+            <button
+              type="button"
+              className="inline-flex min-h-12 min-w-34.5 items-center justify-center gap-2 rounded-lg bg-emmac-berry px-4 text-sm font-semibold text-white transition-colors hover:bg-emmac-ink disabled:bg-emmac-pale disabled:text-emmac-muted"
+              disabled={!available || cartPending || add.isPending}
+              onClick={(event) => add.mutate({ destination: "bag", source: event.currentTarget })}
+            >
+              <ShoppingBag size={18} />
+              {add.isPending ? "Adding..." : available ? "Add to bag" : "Unavailable"}
+            </button>
+          )}
           {add.isError && (
             <p className="pdp-mobile-action-error" role="alert">
               {add.error.message}

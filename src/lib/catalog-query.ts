@@ -23,3 +23,14 @@ export function productQuery(filters: CatalogFilters, page = 1) {
   if (filters.rating && /^(4|4\.5)$/.test(filters.rating)) query.set("minRating", filters.rating);
   return query.toString();
 }
+
+const defaultIntro = "Skincare, makeup and everyday beauty, thoughtfully gathered for you.";
+
+/** The line under the shop heading. */
+export function shopIntro(filters: CatalogFilters, categoryIntro?: string, brandName?: string) {
+  if (filters.q) return defaultIntro;
+  if (filters.category) return categoryIntro || defaultIntro;
+  if (brandName)
+    return `Every ${brandName} product we stock, with prices in KES and delivery across Kenya.`;
+  return defaultIntro;
+}

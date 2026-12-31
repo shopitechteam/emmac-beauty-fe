@@ -105,7 +105,7 @@ export default function OrderPage() {
       ) : (
         <>
           <div className="order-confirm-header">
-            <span className="order-confirm-icon">
+            <span className="order-confirm-icon" aria-hidden="true">
               <HeaderIcon order={order} />
             </span>
             <span className="eyebrow">Emmac order {order.reference}</span>
@@ -184,8 +184,12 @@ export default function OrderPage() {
                       { label: "On its way", icon: Truck },
                       { label: "Delivered", icon: CheckCircle2 },
                     ].map(({ label, icon: Icon }, index) => (
-                      <li key={label} className={index <= active ? "is-active" : ""}>
-                        <span>
+                      <li
+                        key={label}
+                        className={index <= active ? "is-active" : ""}
+                        aria-current={index === active ? "step" : undefined}
+                      >
+                        <span aria-hidden="true">
                           <Icon size={17} />
                         </span>
                         <div>

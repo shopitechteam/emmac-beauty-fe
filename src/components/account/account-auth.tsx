@@ -38,8 +38,8 @@ export function AccountAuth({
   });
   const mismatch = mode === "register" && form.confirm !== form.password;
   return (
-    <div className="container grid gap-6 py-8 lg:grid-cols-[0.9fr_1.1fr] lg:gap-10 lg:py-14">
-      <div className="overflow-hidden rounded-2xl border border-emmac-line bg-emmac-pale">
+    <div className="account-auth container grid gap-6 py-8 lg:grid-cols-[0.9fr_1.1fr] lg:gap-10 lg:py-14">
+      <div className="account-desktop-only overflow-hidden rounded-2xl border border-emmac-line bg-emmac-pale">
         <div className="px-7 pt-8 sm:px-10 sm:pt-10">
           <p className="text-xs font-bold uppercase tracking-[0.17em] text-emmac-rose">
             Your Emmac space

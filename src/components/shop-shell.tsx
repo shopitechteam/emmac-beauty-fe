@@ -1,6 +1,5 @@
 "use client";
 
-import { useInfiniteQuery } from "@tanstack/react-query";
 import {
   ArrowLeft,
   ChevronDown,
@@ -11,13 +10,22 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
-import { apiRequest } from "@/lib/client-api";
-import { productQuery, type CatalogFilters } from "@/lib/catalog-query";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useOptimistic,
+  useRef,
+  useState,
+  useTransition,
+  type ReactNode,
+} from "react";
+import { shopIntro, type CatalogFilters } from "@/lib/catalog-query";
 import { categoryPath, money } from "@/lib/site";
 import { BackToTop } from "@/components/back-to-top";
-import { ProductCard } from "@/components/product-card";
+import { MobileAppBar } from "@/components/mobile-app-bar";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -25,9 +33,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import type { CatalogFacets, Page, ProductCard as Product } from "@/lib/types";
-
-const defaultIntro = "Skincare, makeup and everyday beauty, thoughtfully gathered for you.";
+import type { CatalogFacets } from "@/lib/types";
 
 const EMPTY = { q: "", category: "", brand: "", min: "", max: "", stock: "", sale: "", rating: "" };
 
@@ -42,19 +48,49 @@ const SORT_OPTIONS = [
   { value: "price_desc", label: "Price: high to low" },
 ];
 
-export function ShopGrid({
-  initial,
+type ShopContextValue = {
+  /** A filter, sort, search or category was just chosen and its products are on the way. */
+  isNavigating: boolean;
+  categoryName?: string;
+  /** The removable chips for the applied filters. */
+  chips: ReactNode;
+  clearAll: () => void;
+};
+
+const ShopContext = createContext<ShopContextValue | null>(null);
+
+export function useShop() {
+  const value = useContext(ShopContext);
+  if (!value) throw new Error("useShop must be used inside ShopShell");
+  return value;
+}
+
+/**
+ * Everything around the products: heading, category links, filters, search and
+ * sort. It lives in the shop layout, so it stays put between shop pages while
+ * only the products (children) load.
+ */
+export function ShopShell({
   facets,
-  filters,
-  intro,
+  categoryIntros,
+  children,
 }: {
-  initial: Page<Product> | null;
   facets: CatalogFacets;
-  filters: CatalogFilters;
-  /** The line under the heading: the category's own description when it has one. */
-  intro?: string;
+  /** Category descriptions by slug, for the categories that have one. */
+  categoryIntros: Record<string, string>;
+  children: ReactNode;
 }) {
+  const params = useParams<{ category?: string }>();
+  const searchParams = useSearchParams();
+  const filters = useMemo<CatalogFilters>(
+    () => ({ ...Object.fromEntries(searchParams), category: params.category }),
+    [searchParams, params.category],
+  );
   const router = useRouter();
+  // While products load, `applied` is already the choice just made, so the
+  // heading and filters answer at once.
+  const [isNavigating, startNavigation] = useTransition();
+  const [applied, setApplied] = useOptimistic(filters);
   const [query, setQuery] = useState(filters.q || "");
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const previousSearch = useRef(filters.q || "");
@@ -67,54 +103,25 @@ export function ShopGrid({
     setQuery((current) => (current === previousSearch.current ? nextSearch : current));
     previousSearch.current = nextSearch;
   }, [filters.q]);
+  // The shell outlives a page change, so the price boxes follow the URL's prices.
+  const urlPrice = `${filters.min || ""}-${filters.max || ""}`;
+  const [syncedPrice, setSyncedPrice] = useState(urlPrice);
+  if (urlPrice !== syncedPrice) {
+    setSyncedPrice(urlPrice);
+    setMin(filters.min || "");
+    setMax(filters.max || "");
+  }
   useEffect(
     () => () => {
       if (searchTimer.current) clearTimeout(searchTimer.current);
     },
     [],
   );
-  const key = ["products", productQuery(filters)];
-  const {
-    data,
-    isPending,
-    isError,
-    hasNextPage,
-    fetchNextPage,
-    isFetching,
-    isFetchingNextPage,
-    isFetchNextPageError,
-  } = useInfiniteQuery({
-    queryKey: key,
-    initialPageParam: 1,
-    queryFn: ({ pageParam }) =>
-      apiRequest<Page<Product>>(`products?${productQuery(filters, pageParam)}`),
-    getNextPageParam: (last) => (last.meta.hasNextPage ? last.meta.page + 1 : undefined),
-    initialData: initial ? { pages: [initial], pageParams: [1] } : undefined,
-    retry: 1,
-  });
   const layout = useRef<HTMLDivElement>(null);
-  const loadMore = useRef<HTMLButtonElement>(null);
-  // Infinite scroll: fetch the next page shortly before its button comes into
-  // view. After a failure it stops, and the button becomes a manual retry.
-  const autoLoad = hasNextPage && !isFetching && !isFetchNextPageError;
-  useEffect(() => {
-    const target = loadMore.current;
-    if (!autoLoad || !target) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) void fetchNextPage();
-      },
-      { rootMargin: "0px 0px 600px 0px" },
-    );
-    observer.observe(target);
-    return () => observer.disconnect();
-  }, [autoLoad, fetchNextPage]);
-  const items = data?.pages.flatMap((page) => page.items) || [];
-  const total = data?.pages[0]?.meta.total ?? 0;
-  const selected = filterOpen ? draft : filters;
+  const selected = filterOpen ? draft : applied;
   const category = facets.categories.find((item) => item.slug === selected.category);
-  const appliedCategory = facets.categories.find((item) => item.slug === filters.category);
-  const brandName = facets.brands.find((brand) => brand.slug === filters.brand)?.name;
+  const appliedCategory = facets.categories.find((item) => item.slug === applied.category);
+  const brandName = facets.brands.find((brand) => brand.slug === applied.brand)?.name;
   const rootCategories = facets.categories.filter((item) => item.level === 1);
   const categoryById = new Map(facets.categories.map((item) => [item.id, item]));
   const activeCategoryIds = new Set<string>();
@@ -126,24 +133,24 @@ export function ShopGrid({
     activeCategoryIds.add(item.id);
   }
   const chips: Array<{ key: keyof CatalogFilters; label: string }> = [
-    ...(filters.q ? [{ key: "q" as const, label: `Search: ${filters.q}` }] : []),
-    ...(filters.category
-      ? [{ key: "category" as const, label: appliedCategory?.name || filters.category }]
+    ...(applied.q ? [{ key: "q" as const, label: `Search: ${applied.q}` }] : []),
+    ...(applied.category
+      ? [{ key: "category" as const, label: appliedCategory?.name || applied.category }]
       : []),
-    ...(filters.brand
+    ...(applied.brand
       ? [
           {
             key: "brand" as const,
             label:
-              facets.brands.find((brand) => brand.slug === filters.brand)?.name || filters.brand,
+              facets.brands.find((brand) => brand.slug === applied.brand)?.name || applied.brand,
           },
         ]
       : []),
-    ...(filters.min ? [{ key: "min" as const, label: `From ${money(Number(filters.min))}` }] : []),
-    ...(filters.max ? [{ key: "max" as const, label: `Up to ${money(Number(filters.max))}` }] : []),
-    ...(filters.rating ? [{ key: "rating" as const, label: `${filters.rating}★ & up` }] : []),
-    ...(filters.stock ? [{ key: "stock" as const, label: "In stock" }] : []),
-    ...(filters.sale ? [{ key: "sale" as const, label: "On sale" }] : []),
+    ...(applied.min ? [{ key: "min" as const, label: `From ${money(Number(applied.min))}` }] : []),
+    ...(applied.max ? [{ key: "max" as const, label: `Up to ${money(Number(applied.max))}` }] : []),
+    ...(applied.rating ? [{ key: "rating" as const, label: `${applied.rating}★ & up` }] : []),
+    ...(applied.stock ? [{ key: "stock" as const, label: "In stock" }] : []),
+    ...(applied.sale ? [{ key: "sale" as const, label: "On sale" }] : []),
   ];
 
   /** /shop/skincare?sort=… for a category, /shop?… otherwise. */
@@ -166,8 +173,11 @@ export function ShopGrid({
     // results rather than the top of the page, and only when they are above.
     if (layout.current && layout.current.getBoundingClientRect().top < 0)
       layout.current.scrollIntoView({ behavior: "instant", block: "start" });
-    if (replace) router.replace(href, { scroll: false });
-    else router.push(href, { scroll: false });
+    startNavigation(() => {
+      setApplied(next);
+      if (replace) router.replace(href, { scroll: false });
+      else router.push(href, { scroll: false });
+    });
   }
   function updateSearch(value: string) {
     setQuery(value);
@@ -175,17 +185,17 @@ export function ShopGrid({
     searchTimer.current = setTimeout(() => {
       searchTimer.current = null;
       const nextSearch = value.trim();
-      if (nextSearch !== (filters.q || "")) go({ ...filters, q: nextSearch }, true);
+      if (nextSearch !== (applied.q || "")) go({ ...applied, q: nextSearch }, true);
     }, 400);
   }
   function change(patch: Partial<CatalogFilters>) {
     if (filterOpen) setDraft((current) => ({ ...current, ...patch }));
-    else go({ ...filters, ...patch });
+    else go({ ...applied, ...patch });
   }
   function openFilters() {
-    setDraft(filters);
-    setMin(filters.min || "");
-    setMax(filters.max || "");
+    setDraft(applied);
+    setMin(applied.min || "");
+    setMax(applied.max || "");
     setFilterOpen(true);
   }
   function categoryOption(item: FacetCategory, depth = 0) {
@@ -207,7 +217,43 @@ export function ShopGrid({
     return facets.categories.filter((item) => item.parentId === parentId);
   }
 
-  return (
+  function clearAll() {
+    setMin("");
+    setMax("");
+    setQuery("");
+    go({ ...applied, ...EMPTY });
+  }
+
+  const shop: ShopContextValue = {
+    isNavigating,
+    categoryName: appliedCategory?.name,
+    clearAll,
+    chips: chips.length > 0 && (
+      <div className="shop-active-filters" aria-label="Applied filters">
+        {chips.map((chip) => (
+          <button
+            key={chip.key}
+            type="button"
+            onClick={() => {
+              if (chip.key === "min") setMin("");
+              if (chip.key === "max") setMax("");
+              if (chip.key === "q") setQuery("");
+              go({ ...applied, [chip.key]: "" });
+            }}
+            aria-label={`Remove ${chip.label} filter`}
+          >
+            {chip.label}
+            <X size={13} />
+          </button>
+        ))}
+        <button type="button" className="shop-clear-inline" onClick={clearAll}>
+          Clear all
+        </button>
+      </div>
+    ),
+  };
+
+  const content = (
     <div className="container flow-page browse-page shop-rework">
       <Link href="/" className="flow-back">
         <ArrowLeft size={16} /> Home
@@ -217,11 +263,11 @@ export function ShopGrid({
           <span className="eyebrow">EMMAC BEAUTY / THE COLLECTION</span>
           <h1>
             {category?.name ||
-              (filters.q
-                ? `Results for “${filters.q}”`
+              (applied.q
+                ? `Results for “${applied.q}”`
                 : brandName || "Shop skincare, makeup and beauty")}
           </h1>
-          <p>{intro || defaultIntro}</p>
+          <p>{shopIntro(applied, categoryIntros[applied.category || ""], brandName)}</p>
         </div>
         <div className="shop-hero-note">
           <span>Made for your routine</span>
@@ -233,20 +279,26 @@ export function ShopGrid({
         <nav className="shop-category-rail" aria-label="Shop by category">
           {/* Real links, so search engines can follow them to each category page. */}
           <Link
-            href={hrefFor({ ...filters, category: "" })}
-            className={!filters.category ? "selected" : ""}
-            aria-current={!filters.category ? "page" : undefined}
-            onClick={cancelSearchTimer}
+            href={hrefFor({ ...applied, category: "" })}
+            className={!applied.category ? "selected" : ""}
+            aria-current={!applied.category ? "page" : undefined}
+            onNavigate={(event) => {
+              event.preventDefault();
+              go({ ...applied, category: "" });
+            }}
           >
             All beauty
           </Link>
           {rootCategories.map((item) => (
             <Link
               key={item.id}
-              href={hrefFor({ ...filters, category: item.slug })}
+              href={hrefFor({ ...applied, category: item.slug })}
               className={activeCategoryIds.has(item.id) ? "selected" : ""}
-              aria-current={filters.category === item.slug ? "page" : undefined}
-              onClick={cancelSearchTimer}
+              aria-current={applied.category === item.slug ? "page" : undefined}
+              onNavigate={(event) => {
+                event.preventDefault();
+                go({ ...applied, category: item.slug });
+              }}
             >
               {item.name}
               <span>{item.count}</span>
@@ -416,7 +468,7 @@ export function ShopGrid({
                 setMin("");
                 setMax("");
                 if (filterOpen) setDraft({ ...draft, ...EMPTY });
-                else go({ ...filters, ...EMPTY });
+                else go({ ...applied, ...EMPTY });
               }}
             >
               Clear all
@@ -437,7 +489,7 @@ export function ShopGrid({
               className="shop-search"
               onSubmit={(event) => {
                 event.preventDefault();
-                go({ ...filters, q: query.trim() });
+                go({ ...applied, q: query.trim() });
               }}
             >
               <Search size={18} />
@@ -461,16 +513,16 @@ export function ShopGrid({
                     aria-label="Sort products"
                     className="flex min-h-12 min-w-42.5 items-center justify-between gap-2 rounded-lg border border-emmac-line bg-emmac-paper px-3 text-sm font-medium text-emmac-ink transition-colors hover:border-emmac-rose/50 focus-visible:outline-2 focus-visible:outline-emmac-rose"
                   >
-                    {SORT_OPTIONS.find((item) => item.value === (filters.sort || "newest"))
+                    {SORT_OPTIONS.find((item) => item.value === (applied.sort || "newest"))
                       ?.label || "Newest"}
                     <ChevronDown size={16} className="shrink-0 text-emmac-muted" />
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuRadioGroup
-                    value={filters.sort || "newest"}
+                    value={applied.sort || "newest"}
                     onValueChange={(value) =>
-                      go({ ...filters, sort: value === "newest" ? "" : value })
+                      go({ ...applied, sort: value === "newest" ? "" : value })
                     }
                   >
                     {SORT_OPTIONS.map((item) => (
@@ -483,112 +535,20 @@ export function ShopGrid({
               </DropdownMenu>
             </div>
           </div>
-          <div className="shop-results-meta">
-            <p>
-              {total} {total === 1 ? "find" : "finds"} in the collection
-            </p>
-            {filters.category && <span>{category?.name}</span>}
-          </div>
-          {chips.length > 0 && (
-            <div className="shop-active-filters" aria-label="Applied filters">
-              {chips.map((chip) => (
-                <button
-                  key={chip.key}
-                  type="button"
-                  onClick={() => {
-                    if (chip.key === "min") setMin("");
-                    if (chip.key === "max") setMax("");
-                    if (chip.key === "q") setQuery("");
-                    go({ ...filters, [chip.key]: "" });
-                  }}
-                  aria-label={`Remove ${chip.label} filter`}
-                >
-                  {chip.label}
-                  <X size={13} />
-                </button>
-              ))}
-              <button
-                type="button"
-                className="shop-clear-inline"
-                onClick={() => {
-                  setMin("");
-                  setMax("");
-                  setQuery("");
-                  go({ ...filters, ...EMPTY });
-                }}
-              >
-                Clear all
-              </button>
-            </div>
-          )}
-          {isPending ? (
-            <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4">
-              {Array.from({ length: 8 }).map((_, i) => (
-                <div
-                  key={i}
-                  className="overflow-hidden rounded-xl border border-emmac-line bg-emmac-paper"
-                >
-                  <div className="aspect-5/4 animate-pulse bg-emmac-pale" />
-                  <div className="space-y-2 p-3">
-                    <div className="h-2 w-1/3 animate-pulse rounded bg-emmac-pale" />
-                    <div className="h-3 w-4/5 animate-pulse rounded bg-emmac-pale" />
-                    <div className="h-3 w-1/2 animate-pulse rounded bg-emmac-pale" />
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : items.length ? (
-            <>
-              <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4">
-                {items.map((product) => (
-                  <ProductCard key={product.id} product={product} />
-                ))}
-              </div>
-              {hasNextPage ? (
-                <button
-                  ref={loadMore}
-                  type="button"
-                  className="button button-outline load-more"
-                  disabled={isFetchingNextPage}
-                  onClick={() => fetchNextPage()}
-                >
-                  {isFetchingNextPage
-                    ? "Loading…"
-                    : isFetchNextPageError
-                      ? "Couldn’t load more. Try again"
-                      : "See more beauty"}
-                </button>
-              ) : (
-                (data?.pages.length ?? 0) > 1 && (
-                  <p className="shop-end">You’ve seen all {total} finds.</p>
-                )
-              )}
-            </>
-          ) : (
-            <div className="empty-state">
-              <h2>{isError ? "The collection is taking a moment." : "No matches just yet."}</h2>
-              <p>
-                {isError
-                  ? "Please refresh and try again."
-                  : "Try removing a filter or searching for something else."}
-              </p>
-              <button
-                type="button"
-                className="button button-outline"
-                onClick={() => {
-                  setQuery("");
-                  setMin("");
-                  setMax("");
-                  go({ ...filters, ...EMPTY });
-                }}
-              >
-                Shop all beauty
-              </button>
-            </div>
-          )}
+          <ShopContext value={shop}>{children}</ShopContext>
         </section>
       </div>
       <BackToTop />
     </div>
+  );
+
+  return (
+    <>
+      <MobileAppBar
+        title={appliedCategory?.name ?? "Shop"}
+        backHref={applied.category ? "/shop" : "/"}
+      />
+      {content}
+    </>
   );
 }

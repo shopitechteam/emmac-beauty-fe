@@ -1675,15 +1675,6 @@
   }
 }
 @media (max-width: 600px) {
-  .shop-hero {
-    padding: 22px 20px;
-  }
-  .shop-hero h1 {
-    font-size: 32px;
-  }
-  .shop-hero p {
-    font-size: 13px;
-  }
   .shop-rework .browse-toolbar {
     flex-wrap: wrap;
   }
@@ -2588,12 +2579,6 @@
     width: 44px;
     height: 44px;
   }
-  .routine-mobile-back a {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 44px;
-  }
   .shop-category-rail a,
   .shop-category-rail button {
     min-height: 42px;
@@ -2614,5 +2599,138 @@
     display: inline-flex;
     align-items: center;
     min-height: 44px;
+  }
+}
+
+/*
+ * Phone tab bar. --tabs-height is 0 wherever the bar is not shown, so other
+ * bottom-anchored elements can always sit on top of it.
+ */
+:root {
+  --tabs-height: 0px;
+}
+body {
+  /* Landscape phones: keep content clear of the notch. */
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+}
+.mobile-app-bar,
+.bottom-tabs {
+  display: none;
+}
+@media (max-width: 760px) {
+  body:has(.mobile-app-bar) > :is(.announcement, .site-header),
+  .footer-desktop-only,
+  .shop-rework :is(.shop-hero, .flow-back),
+  .cart-page :is(.flow-page-heading, .flow-back) {
+    display: none;
+  }
+  .mobile-app-bar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    display: grid;
+    flex: none;
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    align-items: center;
+    min-height: calc(54px + env(safe-area-inset-top));
+    padding: env(safe-area-inset-top) max(8px, env(safe-area-inset-right)) 0
+      max(8px, env(safe-area-inset-left));
+    border-bottom: 1px solid var(--line);
+    background: var(--paper);
+  }
+  .shop-rework .browse-layout {
+    scroll-margin-top: calc(54px + env(safe-area-inset-top));
+  }
+  body:has(.bottom-tabs) {
+    --tabs-height: calc(60px + env(safe-area-inset-bottom));
+    padding-bottom: var(--tabs-height);
+  }
+  .bottom-tabs {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 41;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    height: var(--tabs-height);
+    padding: 0 max(4px, env(safe-area-inset-right)) env(safe-area-inset-bottom)
+      max(4px, env(safe-area-inset-left));
+    border-top: 1px solid var(--line);
+    background: var(--paper);
+  }
+  .bottom-tabs a {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.2;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .bottom-tabs a:focus-visible {
+    outline-offset: -3px;
+  }
+  .bottom-tabs a:active .bottom-tab-icon {
+    background: var(--blush);
+  }
+  .bottom-tabs a.active {
+    color: var(--berry);
+    font-weight: 700;
+  }
+  .bottom-tab-icon {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 29px;
+    border-radius: 999px;
+    transition: background 0.15s;
+  }
+  .active .bottom-tab-icon {
+    background: var(--pale);
+  }
+  .bottom-tab-icon .bag-count {
+    top: -4px;
+    right: 3px;
+  }
+  /* The tabs already offer these two. The empty slot keeps the logo centred. */
+  body:has(.bottom-tabs) .site-header :is(.account-link, .bag-icon) {
+    display: none;
+  }
+  body:has(.bottom-tabs) .header-inner:not(.has-home-search) .header-actions {
+    min-width: 44px;
+  }
+  /* No tabs on a product page, so its header keeps the bag within reach. */
+  body:has(.pdp-mobile-action-bar) .site-header {
+    position: sticky;
+    top: 0;
+  }
+  .back-to-top {
+    bottom: calc(var(--tabs-height) + 16px);
+  }
+  .shop-filter-actions {
+    padding-bottom: max(18px, calc(env(safe-area-inset-bottom) + 6px));
+  }
+}
+@media (max-width: 600px) {
+  body:has(.bottom-tabs) .flow-mobile-cta {
+    bottom: var(--tabs-height);
+    padding-bottom: 12px;
+  }
+}
+@media (max-width: 360px) {
+  .announcement {
+    gap: 6px;
+    font-size: 10px;
+    letter-spacing: 0;
+    white-space: nowrap;
+  }
+}
+@media print {
+  .bottom-tabs {
+    display: none;
   }
 }

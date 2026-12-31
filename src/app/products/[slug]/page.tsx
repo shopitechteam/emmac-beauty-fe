@@ -18,6 +18,7 @@ import type {
   ReviewStats,
   Variant,
 } from "@/lib/types";
+import "./product-mobile.css";
 
 // Shared by generateMetadata and the page, so each request reads the API once.
 const getProduct = cache((slug: string) =>
@@ -93,7 +94,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   };
   return (
     <>
-      <nav className="container" aria-label="Breadcrumb">
+      <nav className="container pdp-breadcrumb-nav" aria-label="Breadcrumb">
         <ol className="breadcrumbs pdp-breadcrumbs">
           {crumbs.map((crumb, index) => (
             <li key={crumb.path} className="flex min-w-0 items-center gap-2.25">
@@ -109,6 +110,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       </nav>
       <ProductExperience
         product={safeProduct}
+        backHref={trail.length > 0 ? categoryPath(trail[trail.length - 1].slug) : "/shop"}
         descriptionHtml={richDescription(p.description || "")}
         related={related}
         reviews={reviews}

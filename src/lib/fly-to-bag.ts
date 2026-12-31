@@ -1,7 +1,9 @@
 export function flyToBag(source: HTMLElement | null, imageUrl?: string): void {
   if (!source || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
-  const target = document.querySelector<HTMLElement>("[data-bag-target]");
+  const target = Array.from(document.querySelectorAll<HTMLElement>("[data-bag-target]")).find(
+    (element) => element.getClientRects().length > 0,
+  );
   if (!target) return;
 
   const sourceRect = source.getBoundingClientRect();

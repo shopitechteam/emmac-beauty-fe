@@ -1,155 +1,130 @@
 "use client";
+
 import Link from "next/link";
-import { ArrowRight, RotateCcw, SendHorizontal, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  ArrowRight,
+  History,
+  MessageSquare,
+  MessageSquarePlus,
+  SendHorizontal,
+  X,
+} from "lucide-react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { LogoMark } from "@/components/logo";
 import {
-  scriptedAdvisor,
-  type AdvisorInput,
-  type AdvisorTurn,
-  type Answers,
+  MAX_ROUTINE_QUESTION,
+  type AdvisorReply,
   type Audience,
-  type Question,
   type Routine,
-  type RoutineAdvisor,
 } from "@/lib/routine-advisor";
+import {
+  retryRoutineChat,
+  selectRoutineChat,
+  sendRoutineMessage,
+  useRoutineChats,
+} from "@/lib/routine-conversations";
 
-type NewEntry = { from: "agent" | "customer"; text: string } | { from: "agent"; routine: Routine };
-type Entry = NewEntry & { id: number };
+const historyDate = new Intl.DateTimeFormat("en-KE", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-/** How long the guide "types" before a message appears: longer messages take a little longer. */
-function typingTime(text: string, reduced: boolean) {
-  if (reduced) return 200;
-  return Math.min(1700, 550 + text.length * 14);
+function opening(audience?: Audience): AdvisorReply {
+  return {
+    message:
+      "Hi, I’m the Emmac AI skin guide. Tell me what you’d like help with, or pick a topic below.",
+    suggestions: [
+      ...(audience === "him"
+        ? ["Help me with beard care"]
+        : ["Build me a simple skincare routine"]),
+      "Find products for my skin type",
+      "Build a routine on a budget",
+    ],
+    products: [],
+  };
 }
 
-export function RoutineChat({
-  audience,
-  advisor = scriptedAdvisor,
-  onClose,
-}: {
-  audience?: Audience;
-  advisor?: RoutineAdvisor;
-  onClose?: () => void;
-}) {
-  const [entries, setEntries] = useState<Entry[]>([]);
-  const [question, setQuestion] = useState<Question>();
-  const [typing, setTyping] = useState(true);
-  const [draft, setDraft] = useState("");
-  const answers = useRef<Answers>({});
-  const nextId = useRef(0);
-  const run = useRef(0);
+export function RoutineChat({ audience, onClose }: { audience?: Audience; onClose?: () => void }) {
+  const { saved, pending, errors, storageAvailable } = useRoutineChats();
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [draft, setDraft] = useState<{ chatId: string | null; text: string }>();
+  const id = useId();
   const log = useRef<HTMLDivElement>(null);
-  const busy = typing || !question;
+  const historyHeading = useRef<HTMLHeadingElement>(null);
+  const active = saved.conversations.find((chat) => chat.id === saved.activeId);
+  const entries = active?.entries;
+  const last = entries?.at(-1);
+  const typing = active ? pending.has(active.id) : false;
+  const error =
+    active && !typing && last?.from === "customer"
+      ? (errors.get(active.id) ?? "This question hasn’t been answered yet.")
+      : "";
+  const welcome = opening(active?.audience ?? audience);
+  const suggestions = last
+    ? last.from === "agent"
+      ? last.reply.suggestions
+      : []
+    : welcome.suggestions;
+  const draftText = draft?.chatId === saved.activeId ? draft.text : "";
 
-  const add = useCallback(
-    (entry: NewEntry) => setEntries((current) => [...current, { ...entry, id: nextId.current++ }]),
-    [],
-  );
-
-  /** Plays the guide's turn one message at a time, with a typing indicator before each. */
-  const play = useCallback(
-    async (turn: AdvisorTurn, token: number) => {
-      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      for (const text of turn.messages) {
-        setTyping(true);
-        await wait(typingTime(text, reduced));
-        if (token !== run.current) return;
-        setTyping(false);
-        add({ from: "agent", text });
-      }
-      if (turn.routine) {
-        setTyping(true);
-        await wait(reduced ? 200 : 1400);
-        if (token !== run.current) return;
-        setTyping(false);
-        add({ from: "agent", routine: turn.routine });
-      }
-      if (turn.question) {
-        setTyping(true);
-        await wait(typingTime(turn.question.text, reduced));
-        if (token !== run.current) return;
-        setTyping(false);
-        add({ from: "agent", text: turn.question.text });
-      }
-      setQuestion(turn.question);
-    },
-    [add],
-  );
-
-  const ask = useCallback(
-    async (input?: AdvisorInput) => {
-      const token = run.current;
-      try {
-        const result = await advisor.respond(answers.current, input);
-        if (token !== run.current) return;
-        answers.current = result.answers;
-        await play(result.turn, token);
-      } catch {
-        if (token !== run.current) return;
-        setTyping(false);
-        add({
-          from: "agent",
-          text: "Sorry, something went wrong on my side. Tap “Start over” to try again.",
-        });
-      }
-    },
-    [add, advisor, play],
-  );
-
-  // First load: state already starts empty with the guide typing.
   useEffect(() => {
-    const counter = run;
-    counter.current++;
-    answers.current = audience ? { audience } : {};
-    void ask();
-    return () => {
-      counter.current++;
-    };
-  }, [ask, audience]);
+    if (historyOpen) {
+      historyHeading.current?.focus();
+      return;
+    }
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    log.current?.scrollTo({
+      top: log.current.scrollHeight,
+      behavior: reduced ? "instant" : "smooth",
+    });
+  }, [entries, typing, error, historyOpen]);
 
-  const startOver = () => {
-    run.current++;
-    answers.current = audience ? { audience } : {};
-    setEntries([]);
-    setQuestion(undefined);
-    setTyping(true);
-    void ask();
+  const openConversation = (chatId: string | null) => {
+    selectRoutineChat(chatId);
+    setDraft(undefined);
+    setHistoryOpen(false);
   };
 
-  useEffect(() => {
-    if (entries.length < 2) return;
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    log.current?.scrollTo({ top: log.current.scrollHeight, behavior: reduced ? "auto" : "smooth" });
-  }, [entries, typing]);
-
-  const reply = (input: AdvisorInput, label: string) => {
-    if (busy) return;
-    add({ from: "customer", text: label });
-    setDraft("");
-    setQuestion(undefined);
-    setTyping(true);
-    void ask(input);
+  const reply = (input: string) => {
+    const text = input.trim();
+    if (!text || typing) return;
+    sendRoutineMessage(active?.id, audience, text);
+    setDraft(undefined);
   };
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const text = draft.trim();
-    if (text) reply({ text }, text);
+    reply(draftText);
   };
 
   return (
     <div className="routine-chat">
       <div className="routine-chat-head">
         <LogoMark className="routine-avatar" />
-        <div>
-          <strong>Emmac skin guide</strong>
-          <span>{typing ? "Typing…" : "Online"}</span>
+        <div className="min-w-0 flex-1">
+          <strong className="truncate">Emmac skin guide</strong>
+          <span>{typing ? "Thinking…" : "AI assistant"}</span>
         </div>
-        <button type="button" onClick={startOver} className="routine-restart">
-          <RotateCcw size={15} aria-hidden /> Start over
+        <button
+          type="button"
+          onClick={() => setHistoryOpen((open) => !open)}
+          className="routine-close"
+          aria-label="Chat history"
+          aria-expanded={historyOpen}
+          aria-controls={`${id}-history`}
+          title="Chat history"
+        >
+          <History size={19} aria-hidden />
+        </button>
+        <button
+          type="button"
+          onClick={() => openConversation(null)}
+          className="routine-close"
+          aria-label="New chat"
+          title="New chat"
+        >
+          <MessageSquarePlus size={19} aria-hidden />
         </button>
         {onClose && (
           <button type="button" onClick={onClose} className="routine-close" aria-label="Close chat">
@@ -158,64 +133,191 @@ export function RoutineChat({
         )}
       </div>
 
-      <div ref={log} className="routine-log" role="log" aria-live="polite" aria-label="Conversation">
-        {entries.map((entry) =>
-          "routine" in entry ? (
-            <RoutineCard key={entry.id} routine={entry.routine} />
-          ) : (
-            <p key={entry.id} className={`routine-bubble is-${entry.from}`}>
-              {entry.text}
-            </p>
-          ),
-        )}
-        {typing && (
-          <p className="routine-bubble is-agent routine-typing" aria-label="The guide is typing">
-            <span />
-            <span />
-            <span />
-          </p>
-        )}
-      </div>
-
-      {question && !typing && (
-        <div className="routine-choices" aria-label="Suggested answers">
-          {question.choices.map((choice) => (
-            <button
-              key={choice.value}
-              type="button"
-              onClick={() => reply({ choice: choice.value }, choice.label)}
-            >
-              {choice.label}
-            </button>
-          ))}
-        </div>
+      {!storageAvailable && (
+        <p
+          role="status"
+          className="shrink-0 border-b border-emmac-line bg-emmac-pale px-4 py-2 text-xs text-emmac-berry"
+        >
+          This browser couldn’t save your chats. They’re available until you reload.
+        </p>
       )}
 
-      <form className="routine-compose" onSubmit={submit}>
-        <label htmlFor="routine-message" className="sr-only">
-          Your answer
-        </label>
-        <input
-          id="routine-message"
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          placeholder={question ? "Type your answer…" : "Tap Start over to begin again"}
-          autoComplete="off"
-          disabled={!question}
-        />
-        <button type="submit" aria-label="Send" disabled={busy || !draft.trim()}>
-          <SendHorizontal size={19} aria-hidden />
-        </button>
-      </form>
+      {historyOpen ? (
+        <section
+          id={`${id}-history`}
+          aria-labelledby={`${id}-history-title`}
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5"
+        >
+          <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2
+                ref={historyHeading}
+                id={`${id}-history-title`}
+                tabIndex={-1}
+                className="font-emmac-display text-2xl text-emmac-berry"
+              >
+                Chat history
+              </h2>
+              <p className="mt-1 text-xs text-emmac-muted">Saved in this browser</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => openConversation(null)}
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-emmac-berry px-3 text-sm font-semibold text-white hover:bg-emmac-rose"
+            >
+              <MessageSquarePlus size={16} aria-hidden /> New chat
+            </button>
+          </div>
+
+          {saved.conversations.length ? (
+            <ul className="grid gap-2">
+              {[...saved.conversations]
+                .sort((a, b) => b.updatedAt - a.updatedAt)
+                .map((chat) => (
+                  <li key={chat.id}>
+                    <button
+                      type="button"
+                      onClick={() => openConversation(chat.id)}
+                      aria-current={chat.id === saved.activeId ? "true" : undefined}
+                      className="flex min-h-14 w-full items-center gap-3 rounded-xl border border-emmac-line bg-emmac-paper px-3 py-2 text-left text-emmac-ink hover:border-emmac-rose aria-[current=true]:bg-emmac-pale"
+                    >
+                      <MessageSquare size={18} className="shrink-0 text-emmac-rose" aria-hidden />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-semibold">{chat.title}</span>
+                        <time
+                          className="block text-xs text-emmac-muted"
+                          dateTime={new Date(chat.updatedAt).toISOString()}
+                        >
+                          {historyDate.format(chat.updatedAt)}
+                        </time>
+                      </span>
+                      <ArrowRight size={15} className="shrink-0 text-emmac-rose" aria-hidden />
+                    </button>
+                  </li>
+                ))}
+            </ul>
+          ) : (
+            <p className="rounded-xl border border-emmac-line bg-emmac-cream p-4 text-sm text-emmac-muted">
+              No conversations yet. Your first chat will appear here.
+            </p>
+          )}
+        </section>
+      ) : (
+        <>
+          <div
+            ref={log}
+            className="routine-log"
+            role="log"
+            aria-live="polite"
+            aria-label="Conversation"
+          >
+            <p className="routine-bubble is-agent">{welcome.message}</p>
+            {entries?.map((entry, index) =>
+              entry.from === "customer" ? (
+                <p key={index} className="routine-bubble is-customer wrap-anywhere">
+                  {entry.text}
+                </p>
+              ) : (
+                <div key={index} className="flex min-w-0 flex-col items-start gap-2">
+                  <p className="routine-bubble is-agent whitespace-pre-wrap wrap-anywhere">
+                    {entry.reply.message}
+                  </p>
+                  {entry.reply.routine && <RoutineCard routine={entry.reply.routine} />}
+                  {entry.reply.products.length > 0 && (
+                    <ul aria-label="Suggested products" className="grid w-full gap-2">
+                      {entry.reply.products.map((product, i) => (
+                        <li key={`${product.href}-${i}`}>
+                          <Link
+                            href={product.href}
+                            className="flex items-center gap-3 rounded-xl border border-emmac-line bg-emmac-paper p-3 text-left text-sm hover:border-emmac-rose"
+                          >
+                            <span className="min-w-0 flex-1">
+                              <strong className="block wrap-anywhere text-emmac-berry">
+                                {product.name}
+                              </strong>
+                              {product.reason && (
+                                <span className="mt-1 block text-xs text-emmac-muted">
+                                  {product.reason}
+                                </span>
+                              )}
+                            </span>
+                            <span className="shrink-0 font-semibold text-emmac-ink">
+                              {product.price}
+                            </span>
+                            <ArrowRight
+                              size={16}
+                              aria-hidden="true"
+                              className="shrink-0 text-emmac-rose"
+                            />
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              ),
+            )}
+            {typing && (
+              <p
+                className="routine-bubble is-agent routine-typing"
+                aria-label="The AI guide is thinking"
+              >
+                <span />
+                <span />
+                <span />
+              </p>
+            )}
+            {error && active && (
+              <div className="routine-bubble is-agent">
+                <p role="alert">{error}</p>
+                <button
+                  type="button"
+                  className="mt-2 min-h-11 font-semibold text-emmac-rose underline"
+                  onClick={() => retryRoutineChat(active.id)}
+                >
+                  Try again
+                </button>
+              </div>
+            )}
+          </div>
+
+          {suggestions.length > 0 && !typing && (
+            <div className="routine-choices" aria-label="Suggested questions">
+              {suggestions.map((suggestion) => (
+                <button key={suggestion} type="button" onClick={() => reply(suggestion)}>
+                  {suggestion}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <form className="routine-compose" onSubmit={submit}>
+            <label htmlFor={id} className="sr-only">
+              Your question
+            </label>
+            <input
+              id={id}
+              value={draftText}
+              onChange={(event) => setDraft({ chatId: saved.activeId, text: event.target.value })}
+              placeholder="Ask about skincare or products…"
+              autoComplete="off"
+              maxLength={MAX_ROUTINE_QUESTION}
+            />
+            <button type="submit" aria-label="Send" disabled={typing || !draftText.trim()}>
+              <SendHorizontal size={19} aria-hidden />
+            </button>
+          </form>
+        </>
+      )}
     </div>
   );
 }
 
 function RoutineCard({ routine }: { routine: Routine }) {
   return (
-    <section className="routine-card" aria-label={routine.title}>
+    <section className="routine-card min-w-0 wrap-anywhere" aria-label={routine.title}>
       <h2>{routine.title}</h2>
-      <p>{routine.intro}</p>
+      {routine.intro && <p>{routine.intro}</p>}
       <ol>
         {routine.steps.map((step, index) => (
           <li key={`${step.title}-${index}`}>
@@ -226,19 +328,20 @@ function RoutineCard({ routine }: { routine: Routine }) {
               <span className="routine-step-when">{step.when}</span>
               <h3>{step.title}</h3>
               <p>{step.why}</p>
-              <Link href={step.href}>
-                {step.linkLabel} <ArrowRight size={14} aria-hidden />
-              </Link>
+              {step.product && (
+                <Link href={step.product.href}>
+                  {step.product.name} <ArrowRight size={14} aria-hidden />
+                </Link>
+              )}
             </div>
           </li>
         ))}
       </ol>
-      <Link href={routine.shopAll.href} className="button button-dark">
-        {routine.shopAll.label} <ArrowRight size={17} aria-hidden />
+      <Link href="/shop" className="button button-dark">
+        Browse the shop <ArrowRight size={17} aria-hidden />
       </Link>
       <small>
-        This is general guidance, not medical advice. Rather ask in person? Visit us in Mairo Inya,
-        Nyahururu, 8am–6pm.
+        General cosmetic guidance. For persistent irritation, speak with a qualified clinician.
       </small>
     </section>
   );

@@ -33,6 +33,20 @@ The Next.js server routes forward only storefront REST paths to Go. API keys and
 
 The Go API's local Daraja credentials are production credentials. Setting its `MPESA_CALLBACK_BASE_URL` and placing a real M-Pesa order can charge a buyer. No live charge is made by this project setup.
 
+## AI skin guide
+
+The Routine tab and desktop chat use the shared server route `/api/routine`. Set
+`AI_PROVIDER` to `gemini`, `openai`, or `auto` in the storefront's server
+environment. Set `GEMINI_API_KEY` or `OPENAI_API_KEY` for the provider you use.
+The text model can be overridden with `GEMINI_TEXT_MODEL` or `OPENAI_TEXT_MODEL`,
+and the legacy `GEMINI_MODEL` and `OPENAI_MODEL` aliases also work. In automatic
+mode OpenAI takes preference when both keys are present. If the preferred
+provider has no key, the other configured provider is used. Restart the
+storefront after changing these settings.
+
+The chat sends recent messages to the configured model to answer follow-up
+questions. Product links and displayed prices come from the Emmac catalogue.
+
 ## Formatting on save
 
 Open this repository in VS Code or Cursor and install the recommended Prettier and ESLint extensions. The committed `.vscode/settings.json` formats supported files when saved and applies auto-fixable ESLint rules on save. Install dependencies first with `bun install --frozen-lockfile` so the extensions use the project-local tools.

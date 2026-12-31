@@ -1,0 +1,118 @@
+@media (max-width: 760px) {
+  .pdp-breadcrumb-nav,
+  .pdp-purchase .pdp-inline-add,
+  .pdp-purchase .pdp-bag-link,
+  .pdp-purchase > .form-error {
+    display: none;
+  }
+
+  body:has(.pdp-mobile-action-bar) #main {
+    padding-bottom: calc(80px + env(safe-area-inset-bottom));
+  }
+
+  html:has(.pdp-layout) {
+    scroll-padding-top: calc(66px + env(safe-area-inset-top));
+  }
+
+  html:has(.pdp-mobile-action-bar) {
+    scroll-padding-bottom: calc(82px + env(safe-area-inset-bottom));
+  }
+
+  .mobile-app-bar [data-bag-target] .bag-count {
+    top: 2px;
+    right: 3px;
+  }
+
+  .pdp-layout,
+  .pdp-detail-review-grid {
+    width: min(520px, calc(100% - 32px));
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pdp-layout {
+    gap: 15px;
+    margin-top: 12px;
+  }
+
+  .pdp-layout .pdp-stage {
+    aspect-ratio: 4 / 3;
+    border-radius: 14px;
+  }
+
+  .pdp-stage-open img {
+    padding: 10px;
+  }
+
+  .pdp-stage-open span {
+    right: 8px;
+    bottom: 8px;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    font-size: 0;
+  }
+
+  .pdp-stage-controls {
+    left: 8px;
+    right: 8px;
+  }
+
+  .pdp-stage-controls button,
+  .pdp-lightbox-controls button,
+  .pdp-lightbox-close {
+    width: 44px;
+    height: 44px;
+  }
+
+  .pdp-thumbnails {
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .pdp-thumbnails button {
+    flex-basis: 52px;
+    height: 52px;
+  }
+
+  .pdp-layout .pdp-info h1 {
+    margin-block: 5px 0;
+    font-size: clamp(24px, 6.4vw, 32px);
+    overflow-wrap: anywhere;
+  }
+
+  .pdp-layout .pdp-price-box {
+    margin: 12px 0;
+    padding: 12px 14px;
+  }
+
+  .pdp-layout .pdp-price-line strong {
+    font-size: 26px;
+  }
+
+  .pdp-info :is(.pdp-variant-chips, .pdp-attributes) {
+    overflow-wrap: anywhere;
+  }
+
+  .pdp-info .pdp-purchase-row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .pdp-purchase-row .quantity-control button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .pdp-mobile-action-bar {
+    padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
+  }
+
+  .pdp-mobile-action-bar .pdp-mobile-action-price strong {
+    overflow: visible;
+    font-family: var(--sans);
+    font-size: 16px;
+    text-overflow: clip;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

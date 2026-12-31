@@ -172,7 +172,8 @@ export function ProductReviews({
       </div>
       {feedback && (
         <p role="status" className="pdp-review-feedback">
-          {feedback} {feedback.startsWith("Sign in") && <Link href="/account">Sign in</Link>}
+          {feedback}{" "}
+          {feedback.startsWith("Sign in") && <Link href="/account?tab=sign-in">Sign in</Link>}
         </p>
       )}
       {(stats?.totalReviews || 0) > 0 ? (

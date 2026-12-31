@@ -2,7 +2,7 @@
 import type { Metadata } from "next";
 import { cache } from "react";
 import { getPublic } from "@/lib/server-api";
-import { ShopGrid } from "@/components/shop-grid";
+import { ShopResults } from "@/components/shop-results";
 import { JsonLd } from "@/components/json-ld";
 import { productQuery, type CatalogFilters } from "@/lib/catalog-query";
 import { breadcrumbJsonLd, pageMetadata, truncate, websiteId } from "@/lib/seo";
@@ -10,10 +10,10 @@ import { absoluteUrl, categoryPath } from "@/lib/site";
 import type { CatalogFacets, Category, Page, ProductCard } from "@/lib/types";
 
 // Shared by generateMetadata and the page, so each request reads the API once.
-const getFacets = cache(() => getPublic<CatalogFacets>("products/facets", true));
+// Both are cached for a minute: they frame every shop page and rarely change, and
+// the facets are the slowest call of all. Products themselves are always live.
+const getFacets = cache(() => getPublic<CatalogFacets>("products/facets"));
 const getCategories = cache(() => getPublic<Category[]>("categories"));
-
-const defaultIntro = "Skincare, makeup and everyday beauty, thoughtfully gathered for you.";
 
 /** Filters that narrow a listing without making it a page worth its own search result. */
 const refinements = ["q", "min", "max", "stock", "sale", "rating"] as const;
@@ -76,7 +76,6 @@ function describeShop(
       title: `Search results for “${filters.q}”`,
       description: `Beauty products matching “${filters.q}” at Emmac, with prices in KES and delivery across Kenya.`,
       heading: `Results for “${filters.q}”`,
-      intro: defaultIntro,
       trail,
     };
   }
@@ -95,7 +94,6 @@ function describeShop(
           .join(" "),
       ),
       heading: name,
-      intro: category?.description?.trim() || defaultIntro,
       image: category?.imageUrl
         ? { url: category.imageUrl, alt: category.imageAlt || name }
         : undefined,
@@ -109,7 +107,6 @@ function describeShop(
       title: `${brandName} Products in Kenya`,
       description: `Shop ${countText}${brandName} beauty products at Emmac. Prices in KES, M-Pesa payment and delivery across Kenya or pickup in Nyahururu.`,
       heading: brandName,
-      intro: `Every ${brandName} product we stock, with prices in KES and delivery across Kenya.`,
       trail,
     };
   }
@@ -130,7 +127,6 @@ function describeShop(
       `Browse ${countText}${range} products at Emmac. Prices in KES, M-Pesa payment and delivery across Kenya or pickup in Nyahururu.`,
     ),
     heading: undefined,
-    intro: defaultIntro,
     trail,
   };
 }
@@ -157,18 +153,25 @@ export async function shopMetadata(filters: CatalogFilters): Promise<Metadata> {
   });
 }
 
-/** The collection listing behind /shop and /shop/[category]. */
+/** What the shop layout needs: the filters, and each category's own description. */
+export async function getShopChrome() {
+  const [facets, categories] = await Promise.all([getFacets(), getCategories()]);
+  const categoryIntros: Record<string, string> = {};
+  for (const { slug, description } of categories ?? []) {
+    if (description?.trim()) categoryIntros[slug] = description.trim();
+  }
+  if (facets) return { facets, categoryIntros };
+  const products = await getPublic<Page<ProductCard>>("products?limit=100", true);
+  return { facets: deriveFacets(products?.items || [], categories || []), categoryIntros };
+}
+
+/** The products behind /shop and /shop/[category]. */
 export async function ShopListing({ filters: params }: { filters: CatalogFilters }) {
   const [products, facets, categories] = await Promise.all([
     getPublic<Page<ProductCard>>(`products?${productQuery(params)}`, true),
     getFacets(),
     getCategories(),
   ]);
-  let resolvedFacets = facets;
-  if (!resolvedFacets) {
-    const fallbackProducts = await getPublic<Page<ProductCard>>("products?limit=100", true);
-    resolvedFacets = deriveFacets(fallbackProducts?.items || [], categories || []);
-  }
   const view = describeShop(params, facets, categories);
   const url = absoluteUrl(view.path);
   const crumbs = [
@@ -184,7 +187,7 @@ export async function ShopListing({ filters: params }: { filters: CatalogFilters
   ];
   return (
     <>
-      <ShopGrid initial={products} facets={resolvedFacets} filters={params} intro={view.intro} />
+      <ShopResults initial={products} filters={params} />
       {view.indexable && (
         <JsonLd
           data={[
