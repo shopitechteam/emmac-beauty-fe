@@ -4,15 +4,26 @@ A Next.js App Router storefront for Emmac, the Kenyan beauty and cosmetics shop.
 
 ## Run locally
 
-Requires Bun 1.4 or later. Start the Go API on port 4000, then:
+Requires Bun 1.4 or later. Start the Go API on port 4000 and create a `.env` file in the project root:
 
 ```sh
-cp .env.example .env.local
+NEXT_PUBLIC_SITE_URL=http://localhost:3000
+API_BASE_URL=http://localhost:4000/api/v1
+EMMAC_API_KEY=
+NEXT_PUBLIC_MEDIA_HOSTS=media.shopi.co.ke
+AI_PROVIDER=auto
+OPENAI_API_KEY=
+GEMINI_API_KEY=
+```
+
+All settings live in this one file. Git ignores it because it holds secrets, so never commit it. Then:
+
+```sh
 bun install --frozen-lockfile
 bun dev
 ```
 
-Open `http://localhost:3000`. Set `API_BASE_URL` to the Go API origin ending in `/api/v1`. If Go `API_KEYS` is enabled, set `EMMAC_API_KEY` in `.env.local`. This key stays server-side. Set `NEXT_PUBLIC_SITE_URL` to the public storefront origin before deployment so canonical URLs, the sitemap, and structured data use the right address. The Go API's `CORS_ORIGIN` does not need the storefront when requests use the Next.js proxy.
+Open `http://localhost:3000`. Set `API_BASE_URL` to the Go API origin ending in `/api/v1`. If Go `API_KEYS` is enabled, set `EMMAC_API_KEY` in `.env`. This key stays server-side. Set `NEXT_PUBLIC_SITE_URL` to the public storefront origin before deployment so canonical URLs, the sitemap, and structured data use the right address. The Go API's `CORS_ORIGIN` does not need the storefront when requests use the Next.js proxy.
 
 The homepage and explanatory pages can render while the Go API is offline. Product listings, bag actions, sign-in, and checkout need the API and MongoDB running. Add real products, categories, brands, and images through the Go admin API.
 
