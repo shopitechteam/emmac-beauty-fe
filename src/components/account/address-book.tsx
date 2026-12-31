@@ -1,10 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, MapPin, Pencil, Plus, Trash2 } from "lucide-react";
 import { apiRequest } from "@/lib/client-api";
 import type { SavedAddress } from "@/lib/types";
+import { accountHref } from "./account-menu";
 
 type Draft = Omit<SavedAddress, "id">;
 const blank: Draft = {
@@ -20,13 +22,7 @@ const blank: Draft = {
 const inputClass =
   "mt-1.5 w-full rounded-lg border border-emmac-line bg-white px-3.5 py-2.5 text-sm text-emmac-ink outline-none focus:border-emmac-rose focus:ring-2 focus:ring-emmac-rose/15";
 
-export function AddressBook({
-  compact = false,
-  onManage,
-}: {
-  compact?: boolean;
-  onManage?: () => void;
-}) {
+export function AddressBook({ compact = false }: { compact?: boolean }) {
   const client = useQueryClient();
   const [editing, setEditing] = useState<string | "new" | null>(null);
   const [draft, setDraft] = useState<Draft>(blank);
@@ -111,13 +107,12 @@ export function AddressBook({
           </p>
         </div>
         {compact ? (
-          <button
-            type="button"
-            onClick={onManage}
+          <Link
+            href={accountHref("addresses")}
             className="text-sm font-semibold text-emmac-rose underline underline-offset-4"
           >
             Manage addresses
-          </button>
+          </Link>
         ) : (
           <button
             type="button"

@@ -2,11 +2,37 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { RoutineLauncher } from "@/components/routine-launcher";
+import { MobileHomeCarousel, type HomeSlide } from "@/components/mobile-home-carousel";
+import "./home-carousel.css";
+
+const mobileSlides: HomeSlide[] = [
+  {
+    id: "essentials",
+    title: "Your beauty essentials",
+    imageUrl: "/images/hero.jpg",
+    ctaLabel: "Shop all beauty",
+    ctaHref: "/shop",
+  },
+  {
+    id: "skincare",
+    title: "Skincare for every day",
+    imageUrl: "/images/skincare.jpg",
+    ctaLabel: "Shop skincare",
+    ctaHref: "/shop/skincare",
+  },
+  {
+    id: "makeup",
+    title: "Find your makeup favourites",
+    imageUrl: "/images/makeup.jpg",
+    ctaLabel: "Shop makeup",
+    ctaHref: "/shop/makeup",
+  },
+];
 
 export function HomeHero() {
-  return (
+  const desktop = (
     <section
-      className="grid overflow-hidden rounded-2xl border border-emmac-line bg-[#f8e3df] lg:min-h-117.5 lg:grid-cols-[52%_48%]"
+      className="home-desktop-feature grid overflow-hidden rounded-2xl border border-emmac-line bg-[#f8e3df] lg:min-h-117.5 lg:grid-cols-[52%_48%]"
       aria-labelledby="home-heading"
     >
       <div className="flex flex-col justify-center px-6 py-9 sm:px-10 sm:py-12 lg:px-14 lg:py-14">
@@ -51,5 +77,11 @@ export function HomeHero() {
         />
       </div>
     </section>
+  );
+  return (
+    <>
+      <MobileHomeCarousel slides={mobileSlides} />
+      {desktop}
+    </>
   );
 }

@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
-import type { CatalogFilters } from "@/lib/catalog-query";
+import { Suspense } from "react";
+import { ShopResultsSkeleton } from "@/components/shop-results";
+import { productQuery, type CatalogFilters } from "@/lib/catalog-query";
 import { ShopListing, shopMetadata } from "./shop-listing";
 
 // Old /shop?category=… links are redirected to /shop/<category> by src/proxy.ts.
@@ -10,5 +12,10 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
 }
 
 export default async function Shop({ searchParams }: Props) {
-  return <ShopListing filters={await searchParams} />;
+  const filters = await searchParams;
+  return (
+    <Suspense key={productQuery(filters)} fallback={<ShopResultsSkeleton />}>
+      <ShopListing filters={filters} />
+    </Suspense>
+  );
 }

@@ -4,12 +4,14 @@ import "./globals.css";
 import "./shopping-flow.css";
 import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
+import { BottomTabs } from "@/components/bottom-tabs";
 import { Providers } from "@/components/providers";
 import { JsonLd } from "@/components/json-ld";
 import { organizationJsonLd, websiteJsonLd, defaultOgImage } from "@/lib/seo";
 import { siteDescription, siteLegalName, siteName, siteTitle, siteUrl } from "@/lib/site";
-// Colours the phone's browser bar to match the top of the site.
-export const viewport: Viewport = { themeColor: "#6b263e" };
+// Colours the phone's browser bar to match the top of the site. "cover" lets the
+// bottom bars reach the screen edge and pad themselves clear of the home indicator.
+export const viewport: Viewport = { themeColor: "#6b263e", viewportFit: "cover" };
 // Defaults for every route. There is deliberately no canonical here: a
 // canonical set in the root layout is inherited by every page that forgets
 // its own (404s included) and points them all at the home page. Pages set
@@ -37,7 +39,8 @@ export const metadata: Metadata = {
 };
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en-KE">
+    // The attribute lets Next.js skip smooth scrolling when it opens a new page at the top.
+    <html lang="en-KE" data-scroll-behavior="smooth">
       <body>
         <a
           href="#main"
@@ -49,6 +52,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <Header />
           <main id="main">{children}</main>
           <Footer />
+          <BottomTabs />
         </Providers>
         <JsonLd data={[organizationJsonLd(), websiteJsonLd()]} />
       </body>

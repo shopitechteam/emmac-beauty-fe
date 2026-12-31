@@ -80,7 +80,7 @@ export default async function Home() {
           className="mt-4 grid grid-cols-2 gap-2.5 md:grid-cols-3 md:gap-3"
         >
           <div className="flex items-center gap-3 rounded-xl border border-emmac-line bg-emmac-paper px-3.5 py-3.5 sm:px-5">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-emmac-pale text-emmac-rose">
+            <span className="hidden size-9 shrink-0 items-center justify-center rounded-full bg-emmac-pale text-emmac-rose min-[761px]:flex">
               <ShoppingBag size={18} aria-hidden="true" />
             </span>
             <div>
@@ -89,7 +89,7 @@ export default async function Home() {
             </div>
           </div>
           <div className="flex items-center gap-3 rounded-xl border border-emmac-line bg-emmac-paper px-3.5 py-3.5 sm:px-5">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-emmac-pale text-emmac-rose">
+            <span className="hidden size-9 shrink-0 items-center justify-center rounded-full bg-emmac-pale text-emmac-rose min-[761px]:flex">
               <MapPin size={18} aria-hidden="true" />
             </span>
             <div>
@@ -100,7 +100,7 @@ export default async function Home() {
             </div>
           </div>
           <div className="col-span-2 flex items-center gap-3 rounded-xl border border-emmac-line bg-emmac-paper px-3.5 py-3.5 sm:px-5 md:col-span-1">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-emmac-pale text-emmac-rose">
+            <span className="hidden size-9 shrink-0 items-center justify-center rounded-full bg-emmac-pale text-emmac-rose min-[761px]:flex">
               <Smartphone size={18} aria-hidden="true" />
             </span>
             <div>

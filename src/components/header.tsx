@@ -1,12 +1,9 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
 import { Menu, Search, ShoppingBag, UserRound, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { apiRequest, getSession } from "@/lib/client-api";
-import { cartQuantity } from "@/lib/cart";
-import type { AccountUser, Cart } from "@/lib/types";
+import { useShopper } from "@/lib/use-shopper";
 import { Logo } from "@/components/logo";
 const links = [
   { href: "/shop", label: "Shop all" },
@@ -25,13 +22,7 @@ export function Header() {
   const isShop = pathname === "/shop" || pathname.startsWith("/shop/");
   const searchOpen = searchOpenPath === pathname;
   const router = useRouter();
-  const { data: cart } = useQuery({ queryKey: ["cart"], queryFn: () => apiRequest<Cart>("cart") });
-  const { data: user } = useQuery({
-    queryKey: ["me"],
-    queryFn: () => getSession<AccountUser | null>(),
-    retry: false,
-  });
-  const bagCount = cartQuantity(cart);
+  const { user, bagCount, bagLabel } = useShopper();
   const accountName = user
     ? [user.firstName, user.lastName].filter(Boolean).join(" ") || user.email.split("@")[0]
     : "Sign in";
@@ -148,11 +139,7 @@ export function Header() {
               className="icon-button bag-icon"
               href="/cart"
               data-bag-target
-              aria-label={
-                bagCount > 0
-                  ? `Shopping bag, ${bagCount} ${bagCount === 1 ? "item" : "items"}`
-                  : "Shopping bag, empty"
-              }
+              aria-label={bagLabel}
             >
               <ShoppingBag size={21} />
               {bagCount > 0 && (

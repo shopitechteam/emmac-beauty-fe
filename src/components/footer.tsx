@@ -1,9 +1,13 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Logo } from "@/components/logo";
 import { business } from "@/lib/site";
 export function Footer() {
+  const isHome = usePathname() === "/";
   return (
-    <footer className="footer">
+    <footer className={isHome ? "footer" : "footer footer-desktop-only"}>
       <div className="container footer-grid">
         <div>
           <Link className="logo footer-logo" href="/" aria-label="Emmac Beauty home">

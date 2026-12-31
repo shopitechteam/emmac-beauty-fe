@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import "./account.css";
 
 export const metadata: Metadata = {
   title: "Your account",
@@ -7,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function AccountLayout({ children }: { children: React.ReactNode }) {
-  return children;
+  return <div className="account-route">{children}</div>;
 }

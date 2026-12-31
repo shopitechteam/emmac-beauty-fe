@@ -1,0 +1,21 @@
+.account-mobile-only {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .account-desktop-only {
+    display: none;
+  }
+
+  .account-mobile-only {
+    display: block;
+  }
+
+  .account-route .container {
+    width: calc(100% - 32px);
+  }
+
+  .account-route .account-auth {
+    padding-top: 12px;
+  }
+}

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -14,6 +14,7 @@ import {
   Smartphone,
   Truck,
 } from "lucide-react";
+import { MobileAppBar } from "@/components/mobile-app-bar";
 import { apiRequest, getSession, ApiError } from "@/lib/client-api";
 import { money } from "@/lib/site";
 import type { AccountUser, Cart, DeliveryOption, Order, SavedAddress } from "@/lib/types";
@@ -29,7 +30,16 @@ export default function CheckoutPage() {
   const client = useQueryClient();
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
+  const progress = useRef<HTMLDivElement>(null);
   const [step, setStep] = useState<Step>("delivery");
+  const previousStep = useRef(step);
+  useEffect(() => {
+    if (previousStep.current === step) return;
+    previousStep.current = step;
+    if (!window.matchMedia("(max-width: 760px)").matches) return;
+    progress.current?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [step]);
   const {
     data: cart,
     isPending: cartPending,
@@ -145,10 +155,11 @@ export default function CheckoutPage() {
     else if (step === "payment") setStep("delivery");
     else router.push("/cart");
   };
-  return (
+  const backLabel = step === "delivery" ? "Back to bag" : "Previous step";
+  const content = (
     <div className="container flow-page checkout-page">
       <button type="button" onClick={back} className="flow-back">
-        <ArrowLeft size={17} /> {step === "delivery" ? "Back to bag" : "Previous step"}
+        <ArrowLeft size={17} /> {backLabel}
       </button>
       <div className="flow-page-heading">
         <div>
@@ -194,10 +205,17 @@ export default function CheckoutPage() {
         </div>
       ) : (
         <>
-          <div className="checkout-steps" aria-label="Checkout progress">
+          <div
+            className="checkout-steps"
+            ref={progress}
+            tabIndex={-1}
+            role="group"
+            aria-label="Checkout progress"
+          >
             {steps.map((item, index) => (
               <div
                 key={item.id}
+                aria-current={index === currentIndex ? "step" : undefined}
                 className={
                   index === currentIndex ? "is-current" : index < currentIndex ? "is-done" : ""
                 }
@@ -503,22 +521,34 @@ export default function CheckoutPage() {
                     : checkout.error.message}
                 </p>
               )}
-              {step === "review" ? (
-                <button
-                  type="submit"
-                  className="button button-dark full-width"
-                  disabled={checkout.isPending}
-                >
-                  <LockKeyhole size={18} />{" "}
-                  {checkout.isPending
-                    ? "Placing your order..."
-                    : `Place order · ${money(grandTotal)}`}
-                </button>
-              ) : (
-                <button type="button" className="button button-dark full-width" onClick={next}>
-                  Continue to {step === "delivery" ? "payment" : "review"} <ArrowRight size={18} />
-                </button>
-              )}
+              <div className="checkout-actions">
+                <div className="checkout-action-total" aria-live="polite">
+                  <span>Total</span>
+                  <strong>{money(grandTotal)}</strong>
+                </div>
+                {step === "review" ? (
+                  <button
+                    type="submit"
+                    className="button button-dark full-width"
+                    disabled={checkout.isPending}
+                  >
+                    <LockKeyhole size={18} aria-hidden="true" />
+                    {checkout.isPending ? (
+                      "Placing your order..."
+                    ) : (
+                      <span>
+                        Place order
+                        <span className="checkout-submit-price"> · {money(grandTotal)}</span>
+                      </span>
+                    )}
+                  </button>
+                ) : (
+                  <button type="button" className="button button-dark full-width" onClick={next}>
+                    Continue to {step === "delivery" ? "payment" : "review"}{" "}
+                    <ArrowRight size={18} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
             </form>
             <aside className="flow-summary">
               <h2>Order summary</h2>
@@ -550,5 +580,11 @@ export default function CheckoutPage() {
         </>
       )}
     </div>
+  );
+  return (
+    <>
+      <MobileAppBar title="Checkout" onBack={back} backLabel={backLabel} />
+      {content}
+    </>
   );
 }

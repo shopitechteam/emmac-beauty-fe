@@ -1,0 +1,154 @@
+@media (max-width: 760px) {
+  .order-flow-page {
+    width: min(520px, calc(100% - 32px));
+    margin-block: 16px 28px;
+    overflow-wrap: anywhere;
+  }
+
+  .order-flow-page .order-confirm-header {
+    display: grid;
+    grid-template-columns: 42px minmax(0, 1fr);
+    align-items: center;
+    column-gap: 11px;
+    row-gap: 4px;
+    margin: 0 0 12px;
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--paper);
+    text-align: left;
+  }
+
+  .order-flow-page .order-confirm-icon {
+    grid-row: 2;
+    grid-column: 1;
+    width: 42px;
+    height: 42px;
+    margin: 0;
+    background: var(--pale);
+    color: var(--berry);
+  }
+
+  .order-flow-page .order-confirm-icon svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .order-flow-page .order-confirm-header .eyebrow {
+    grid-row: 1;
+    grid-column: 1 / -1;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+  }
+
+  .order-flow-page .order-confirm-header h1 {
+    grid-row: 2;
+    grid-column: 2;
+    margin: 0;
+    font-size: clamp(21px, 5.7vw, 26px);
+  }
+
+  .order-flow-page .order-confirm-header p {
+    grid-row: 3;
+    grid-column: 1 / -1;
+    margin-top: 5px;
+    font-size: 14px;
+  }
+
+  .order-flow-page .order-payment-status {
+    grid-template-columns: 22px minmax(0, 1fr);
+    gap: 10px;
+    margin-bottom: 12px;
+    padding: 14px;
+  }
+
+  .order-flow-page .order-payment-status .button {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+  }
+
+  .order-flow-page :is(.button, .order-details a[href^="tel:"]) {
+    min-height: 44px;
+  }
+
+  .order-flow-page .button {
+    gap: 8px;
+    padding-inline: 12px;
+    border-radius: 9px;
+  }
+
+  .order-flow-page .order-details a[href^="tel:"] {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .order-flow-page .order-flow-grid,
+  .order-flow-page .order-flow-grid > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .order-flow-page :is(.flow-panel, .flow-summary) {
+    margin: 0;
+    padding: 14px;
+  }
+
+  .order-flow-page .flow-panel {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .order-flow-page :is(.flow-panel, .flow-summary) h2 {
+    margin-bottom: 4px;
+    font-size: 21px;
+  }
+
+  .order-flow-page .flow-panel button {
+    min-height: 44px;
+  }
+
+  .order-flow-page .order-progress li {
+    grid-template-columns: 32px minmax(0, 1fr);
+    gap: 10px;
+    min-height: 61px;
+  }
+
+  .order-flow-page .order-progress li:last-child {
+    min-height: 0;
+  }
+
+  .order-flow-page .order-progress li > span {
+    width: 32px;
+    height: 32px;
+  }
+
+  .order-flow-page .order-progress li > span::after {
+    height: 29px;
+  }
+
+  .order-flow-page .order-progress li > div {
+    padding-top: 3px;
+  }
+
+  .order-flow-page .order-payment-activity li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+
+  .order-flow-page .order-receipt .order-receipt-item {
+    grid-template-columns: 44px minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    gap: 3px 10px;
+  }
+
+  .order-flow-page .order-receipt-image {
+    grid-row: 1 / span 2;
+    width: 44px;
+    height: 44px;
+  }
+
+  .order-flow-page .order-receipt-item strong {
+    grid-column: 2;
+  }
+}
