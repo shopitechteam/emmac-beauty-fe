@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import type { ApiEnvelope, AuthData } from "@/lib/types";
-import { siteUrl } from "@/lib/site";
+import { forwardedClientIP } from "@/lib/proxy-security";
+export { fromStorefront } from "@/lib/proxy-security";
 
 const base = (process.env.API_BASE_URL || "http://localhost:4000/api/v1").replace(/\/$/, "");
 const guestCookie = "emmac_routine_guest";
@@ -12,16 +13,6 @@ const cookieOptions = {
 };
 
 export const privateHeaders = { "Cache-Control": "private, no-store" };
-
-export function fromStorefront(request: Request) {
-  const origin = request.headers.get("origin");
-  return (
-    !origin ||
-    request.headers.get("sec-fetch-site") === "same-origin" ||
-    origin === new URL(request.url).origin ||
-    origin === siteUrl
-  );
-}
 
 export async function readBody(request: Request, maxBytes: number) {
   const reader = request.body?.getReader();
@@ -41,7 +32,8 @@ export async function readBody(request: Request, maxBytes: number) {
   }
 }
 
-export async function routineStorage(renewGuest = false) {
+export async function routineStorage(request: Request, renewGuest = false) {
+  const clientIP = forwardedClientIP(request);
   const jar = await cookies();
   let guest = jar.get(guestCookie)?.value;
   if (!guest || !/^[a-f0-9]{64}$/.test(guest)) {
@@ -56,7 +48,7 @@ export async function routineStorage(renewGuest = false) {
   let refresh = jar.get("emmac_refresh")?.value;
 
   function send(path: string, method: string, body?: string) {
-    const headers = new Headers({ "X-Routine-Guest": guest! });
+    const headers = new Headers({ "X-Routine-Guest": guest!, ...clientIP });
     if (process.env.EMMAC_API_KEY) headers.set("X-API-Key", process.env.EMMAC_API_KEY);
     if (token || refresh) headers.set("Authorization", `Bearer ${token ?? "expired"}`);
     if (body !== undefined) headers.set("Content-Type", "application/json");
@@ -76,12 +68,14 @@ export async function routineStorage(renewGuest = false) {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        ...clientIP,
         ...(process.env.EMMAC_API_KEY ? { "X-API-Key": process.env.EMMAC_API_KEY } : {}),
       },
       body: JSON.stringify({ refreshToken: refresh }),
       cache: "no-store",
       signal: AbortSignal.timeout(8_000),
     });
+    if (renewed.status === 429) return renewed;
     if (!renewed.ok) return upstream;
     const result = (await renewed.json()) as ApiEnvelope<AuthData>;
     if (!result.success) return upstream;

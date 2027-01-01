@@ -71,3 +71,12 @@ bun run typecheck
 bun run lint
 bun run build
 ```
+
+## Google sign-in
+
+Set `GOOGLE_CLIENT_ID` to the same Google Identity Services web client ID in the storefront and the Go API. The sign-in button uses the browser credential flow, so a client secret and redirect URI are unnecessary. Add the storefront’s exact scheme, host and port under **Authorized JavaScript origins** for that Google web client, including the development origin used by your browser. See [Google’s client setup](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid).
+
+An existing email account confirms its Emmac password the first time it connects to Google. New Google accounts can set an Emmac password in **Password & security**.
+
+
+Behind a managed ingress that always overwrites a single client-IP header, set `TRUSTED_CLIENT_IP_HEADER` to that header's name. The storefront sends the validated address as `X-Forwarded-For` for its API proxy routes. The Go API must separately trust only the immediate storefront or gateway addresses through `TRUSTED_PROXY_CIDRS`. Leave both settings empty unless you control the forwarding chain.

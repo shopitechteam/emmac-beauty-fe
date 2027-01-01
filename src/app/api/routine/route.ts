@@ -1,3 +1,4 @@
+import { trustedClientIP } from "@/lib/proxy-security";
 import { routineContext, type AdvisorReply, type RoutineConversation } from "@/lib/routine-advisor";
 import type { ApiEnvelope } from "@/lib/types";
 import { parseRoutineReply, routineCatalog, routineInput, routineInstructions } from "./advisor";
@@ -20,23 +21,26 @@ function allowRequest(request: Request) {
     requestsInWindow = 0;
     windowEndsAt = now + WINDOW_MS;
   }
-  const ip =
-    request.headers.get("x-real-ip") ||
-    request.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() ||
-    "unknown";
-  const count = requests.get(ip) ?? 0;
-  if (count >= 18 || requestsInWindow >= 120) return false;
-  requests.set(ip, count + 1);
+  if (requestsInWindow >= 120) return false;
+  const ip = trustedClientIP(request);
+  if (ip) {
+    const count = requests.get(ip) ?? 0;
+    if (count >= 18) return false;
+    requests.set(ip, count + 1);
+  }
   requestsInWindow++;
   return true;
 }
 
-function errorResponse(message: string, status: number) {
+function errorResponse(message: string, status: number, retryAfter?: string | null) {
   return Response.json(
     { error: message },
     {
       status,
-      headers: { ...privateHeaders, ...(status === 429 ? { "Retry-After": "60" } : {}) },
+      headers: {
+        ...privateHeaders,
+        ...(status === 429 ? { "Retry-After": retryAfter ?? "60" } : {}),
+      },
     },
   );
 }
@@ -63,11 +67,17 @@ export async function POST(request: Request) {
   }
 
   try {
-    const storage = await routineStorage();
+    const storage = await routineStorage(request);
     const conversationPath = `/${input.chatId}`;
     const saved = await storage(`${conversationPath}?context=latest`);
     if (saved.status === 401) return errorResponse("Sign in again to continue this chat.", 401);
     if (saved.status === 404) return errorResponse("This conversation could not be found.", 404);
+    if (saved.status === 429)
+      return errorResponse(
+        "The skin guide is busy. Please wait and try again.",
+        429,
+        saved.headers.get("Retry-After"),
+      );
     if (!saved.ok) throw new Error("Could not load conversation");
     const result = (await saved.json()) as ApiEnvelope<RoutineConversation>;
     if (!result.success) throw new Error("Could not load conversation");

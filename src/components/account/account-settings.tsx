@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { LockKeyhole, ShieldCheck, Trash2, UserRound } from "lucide-react";
-import { apiRequest } from "@/lib/client-api";
+import { ApiError, apiRequest, getSession, sessionRequest } from "@/lib/client-api";
+import { GoogleButton } from "./google-button";
 import type { AccountUser } from "@/lib/types";
 
 const inputClass =
@@ -130,10 +131,13 @@ export function ProfileSettings({ user }: { user: AccountUser }) {
 }
 
 export function SecuritySettings({
+  user,
   onSignedOut,
 }: {
+  user: AccountUser;
   onSignedOut: (notice?: string) => Promise<void>;
 }) {
+  const passwordless = user.hasPassword === false;
   const [password, setPassword] = useState({ current: "", next: "", confirm: "" });
   const [closeOpen, setCloseOpen] = useState(false);
   const [closePhrase, setClosePhrase] = useState("");
@@ -147,6 +151,22 @@ export function SecuritySettings({
     onSuccess: async () => {
       setPassword({ current: "", next: "", confirm: "" });
       await onSignedOut("Password updated. Please sign in again.");
+    },
+  });
+  const setGooglePassword = useMutation({
+    mutationFn: async (idToken: string) => {
+      const input = { idToken, newPassword: password.next };
+      try {
+        return await sessionRequest<{ changed: boolean }>("google-password", input);
+      } catch (error) {
+        if (!(error instanceof ApiError) || error.code !== "UNAUTHORIZED") throw error;
+        await getSession<AccountUser>();
+        return sessionRequest<{ changed: boolean }>("google-password", input);
+      }
+    },
+    onSuccess: async () => {
+      setPassword({ current: "", next: "", confirm: "" });
+      await onSignedOut("Password set. Please sign in again.");
     },
   });
   const close = useMutation({
@@ -177,7 +197,9 @@ export function SecuritySettings({
               Password & security
             </h2>
             <p className="text-sm text-emmac-muted">
-              Change your password if you think someone else knows it.
+              {passwordless
+                ? "Set an Emmac password to enable email sign-in and confirm account closure."
+                : "Change your password if you think someone else knows it."}
             </p>
           </div>
         </div>
@@ -185,20 +207,22 @@ export function SecuritySettings({
           className="mt-6 grid gap-4"
           onSubmit={(event) => {
             event.preventDefault();
-            if (password.next === password.confirm) change.mutate();
+            if (!passwordless && password.next === password.confirm) change.mutate();
           }}
         >
-          <label className="text-sm font-semibold text-emmac-ink">
-            Current password
-            <input
-              className={inputClass}
-              type="password"
-              required
-              autoComplete="current-password"
-              value={password.current}
-              onChange={(event) => setPassword({ ...password, current: event.target.value })}
-            />
-          </label>
+          {!passwordless && (
+            <label className="text-sm font-semibold text-emmac-ink">
+              Current password
+              <input
+                className={inputClass}
+                type="password"
+                required
+                autoComplete="current-password"
+                value={password.current}
+                onChange={(event) => setPassword({ ...password, current: event.target.value })}
+              />
+            </label>
+          )}
           <label className="text-sm font-semibold text-emmac-ink">
             New password
             <input
@@ -236,14 +260,40 @@ export function SecuritySettings({
               {change.error.message}
             </p>
           )}
-          <button
-            type="submit"
-            disabled={change.isPending || password.next !== password.confirm}
-            className={`${actionClass} mt-1 inline-flex w-fit items-center gap-2`}
-          >
-            <LockKeyhole size={16} />
-            {change.isPending ? "Updating..." : "Update password"}
-          </button>
+          {passwordless ? (
+            <>
+              <p className="text-sm text-emmac-muted">
+                Confirm your Google account to save the password.
+              </p>
+              <GoogleButton
+                disabled={
+                  setGooglePassword.isPending ||
+                  password.next.length < 8 ||
+                  password.next !== password.confirm
+                }
+                onCredential={(idToken) => setGooglePassword.mutate(idToken)}
+              />
+              {setGooglePassword.isPending && (
+                <p className="text-sm text-emmac-muted" role="status">
+                  Saving password…
+                </p>
+              )}
+              {setGooglePassword.isError && (
+                <p role="alert" className="text-sm text-red-700">
+                  {setGooglePassword.error.message}
+                </p>
+              )}
+            </>
+          ) : (
+            <button
+              type="submit"
+              disabled={change.isPending || password.next !== password.confirm}
+              className={`${actionClass} mt-1 inline-flex w-fit items-center gap-2`}
+            >
+              <LockKeyhole size={16} />
+              {change.isPending ? "Updating..." : "Update password"}
+            </button>
+          )}
         </form>
       </section>
       <section
@@ -258,7 +308,14 @@ export function SecuritySettings({
           order records remain for fulfilment and accounting. You must finish or cancel active
           orders first.
         </p>
-        {!closeOpen ? (
+        {passwordless ? (
+          <a
+            href="#password-heading"
+            className="mt-5 inline-flex text-sm font-semibold text-emmac-berry underline underline-offset-4"
+          >
+            Set a password to close your account
+          </a>
+        ) : !closeOpen ? (
           <button
             type="button"
             onClick={() => setCloseOpen(true)}

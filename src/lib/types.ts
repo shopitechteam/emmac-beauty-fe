@@ -255,6 +255,7 @@ export type SavedAddress = {
   isDefault: boolean;
 };
 export type AccountUser = {
+  hasPassword?: boolean;
   id: string;
   email: string;
   firstName: string;

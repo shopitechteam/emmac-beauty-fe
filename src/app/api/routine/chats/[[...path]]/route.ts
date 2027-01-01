@@ -24,7 +24,7 @@ async function proxy(request: Request, context: { params: Promise<{ path?: strin
   if (!fromStorefront(request)) return failure(403, "This request must come from Emmac Beauty.");
 
   try {
-    const storage = await routineStorage(route === "");
+    const storage = await routineStorage(request, route === "");
     const query = method === "GET" && route === "" ? new URL(request.url).search : "";
     let body: string | undefined;
     if (method === "PUT" || importPath.test(route)) {
@@ -35,9 +35,14 @@ async function proxy(request: Request, context: { params: Promise<{ path?: strin
       if (body === undefined) return failure(413, "This conversation is too large to send.");
     }
     const upstream = await storage(route + query, method, body);
+    const retryAfter = upstream.headers.get("Retry-After");
     return new Response(await upstream.text(), {
       status: upstream.status,
-      headers: { ...privateHeaders, "Content-Type": "application/json" },
+      headers: {
+        ...privateHeaders,
+        "Content-Type": "application/json",
+        ...(retryAfter ? { "Retry-After": retryAfter } : {}),
+      },
     });
   } catch {
     return failure(503, "Chat history is temporarily unavailable. Please try again.");
