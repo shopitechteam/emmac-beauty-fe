@@ -21,6 +21,15 @@ export function ProductCard({
         : product.stockState === "out" || !product.inStock
           ? "Unavailable"
           : "";
+  const hasReviews = (product.reviewCount || 0) > 0;
+  const hasOptions = (product.variantCount || 0) > 1;
+  const rating = (
+    <>
+      <Star size={12} className="fill-amber-400 text-amber-400" aria-hidden="true" />
+      {product.ratingAverage?.toFixed(1)}
+      <span className="font-normal text-emmac-muted">({product.reviewCount})</span>
+    </>
+  );
 
   return (
     <Link
@@ -68,26 +77,34 @@ export function ProductCard({
           <span className="truncate text-[10px] font-bold uppercase tracking-[0.12em] text-emmac-rose">
             {product.brand}
           </span>
-          {(product.reviewCount || 0) > 0 && (
-            <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-emmac-ink">
-              <Star size={12} className="fill-amber-400 text-amber-400" aria-hidden="true" />
-              {product.ratingAverage?.toFixed(1)}
-              <span className="font-normal text-emmac-muted">({product.reviewCount})</span>
+          {hasReviews && (
+            <span className="hidden shrink-0 items-center gap-1 text-xs font-semibold text-emmac-ink sm:inline-flex">
+              {rating}
             </span>
           )}
         </div>
-        <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-emmac-ink sm:text-[15px]">
+        <h3 className="line-clamp-1 sm:line-clamp-2 text-sm font-semibold leading-snug text-emmac-ink sm:text-[15px]">
           {product.name}
         </h3>
+        {/* Phones: the card is too narrow to share the brand and price rows. */}
+        {(hasReviews || hasOptions) && (
+          <div className="flex items-center gap-1 text-[11px] whitespace-nowrap text-emmac-muted sm:hidden">
+            {hasReviews && (
+              <span className="inline-flex items-center gap-0.5 font-semibold text-emmac-ink">
+                {rating}
+              </span>
+            )}
+            {hasReviews && hasOptions && <span aria-hidden="true">·</span>}
+            {hasOptions && <span>{product.variantCount} options</span>}
+          </div>
+        )}
         <div className="mt-auto flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 pt-1">
-          {(product.variantCount || 0) > 1 && (
-            <span className="text-[11px] text-emmac-muted">From</span>
-          )}
+          {hasOptions && <span className="text-[11px] text-emmac-muted">From</span>}
           <strong className="text-[15px] font-bold text-emmac-ink sm:text-base">
             {money(product.minPrice)}
           </strong>
-          {(product.variantCount || 0) > 1 && (
-            <span className="ml-auto text-[11px] text-emmac-muted">
+          {hasOptions && (
+            <span className="ml-auto hidden text-[11px] text-emmac-muted sm:inline">
               {product.variantCount} options
             </span>
           )}

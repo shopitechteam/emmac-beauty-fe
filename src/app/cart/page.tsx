@@ -16,6 +16,8 @@ import { apiRequest } from "@/lib/client-api";
 import { money } from "@/lib/site";
 import { cartQuantity } from "@/lib/cart";
 import type { Cart, CartLine } from "@/lib/types";
+import { CartSkeleton } from "./cart-skeleton";
+import "./cart-mobile.css";
 
 /** Says what stops a bag line from checking out, and how to fix it. */
 function lineIssue(line: CartLine) {
@@ -65,7 +67,7 @@ export default function CartPage() {
         )}
       </div>
       {isPending ? (
-        <p className="loading-line">Opening your bag...</p>
+        <CartSkeleton />
       ) : isError ? (
         <div className="empty-state">
           <h2>We could not load your bag.</h2>
@@ -76,9 +78,9 @@ export default function CartPage() {
         </div>
       ) : !cart?.lines.length ? (
         <div className="empty-state">
-          <ShoppingBag size={36} />
-          <h2>Your bag is waiting for something lovely.</h2>
-          <p>Take a look around and find your next favourite.</p>
+          <ShoppingBag size={36} aria-hidden="true" />
+          <h2>Your bag is empty</h2>
+          <p>Find something lovely and it will be waiting for you here.</p>
           <Link className="button button-dark" href="/shop">
             Explore the collection <ArrowRight size={17} />
           </Link>
@@ -125,45 +127,42 @@ export default function CartPage() {
                     ) : !line.isOnRequest && line.availableStock <= 5 ? (
                       <p className="flow-cart-stock">Only {line.availableStock} left</p>
                     ) : null}
-                    <div className="flow-cart-actions">
-                      <div className="quantity-control">
-                        <button
-                          type="button"
-                          aria-label={`Remove one ${line.name}`}
-                          disabled={line.quantity <= 1 || update.isPending}
-                          onClick={() =>
-                            update.mutate({ id: line.id, quantity: line.quantity - 1 })
-                          }
-                        >
-                          −
-                        </button>
-                        <span>{line.quantity}</span>
-                        <button
-                          type="button"
-                          aria-label={`Add one ${line.name}`}
-                          disabled={
-                            line.quantity >= 99 ||
-                            update.isPending ||
-                            (!line.isOnRequest && line.quantity >= line.availableStock)
-                          }
-                          onClick={() =>
-                            update.mutate({ id: line.id, quantity: line.quantity + 1 })
-                          }
-                        >
-                          +
-                        </button>
-                      </div>
-                      <button
-                        type="button"
-                        className="flow-remove"
-                        onClick={() => remove.mutate(line.id)}
-                        disabled={remove.isPending}
-                      >
-                        <Trash2 size={16} /> Remove
-                      </button>
-                    </div>
                   </div>
                   <strong className="flow-cart-price">{money(line.lineTotal)}</strong>
+                  <div className="flow-cart-actions">
+                    <div className="quantity-control">
+                      <button
+                        type="button"
+                        aria-label={`Remove one ${line.name}`}
+                        disabled={line.quantity <= 1 || update.isPending}
+                        onClick={() => update.mutate({ id: line.id, quantity: line.quantity - 1 })}
+                      >
+                        −
+                      </button>
+                      <span>{line.quantity}</span>
+                      <button
+                        type="button"
+                        aria-label={`Add one ${line.name}`}
+                        disabled={
+                          line.quantity >= 99 ||
+                          update.isPending ||
+                          (!line.isOnRequest && line.quantity >= line.availableStock)
+                        }
+                        onClick={() => update.mutate({ id: line.id, quantity: line.quantity + 1 })}
+                      >
+                        +
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      className="flow-remove"
+                      aria-label={`Remove ${line.name} from your bag`}
+                      onClick={() => remove.mutate(line.id)}
+                      disabled={remove.isPending}
+                    >
+                      <Trash2 size={17} aria-hidden="true" /> <span>Remove</span>
+                    </button>
+                  </div>
                 </article>
               ))}
               {(update.isError || remove.isError) && (
@@ -208,21 +207,16 @@ export default function CartPage() {
               </div>
             </aside>
           </div>
-          <div className="flow-mobile-cta">
-            <div>
-              <small>Subtotal</small>
+          {cart.isCheckoutable ? (
+            <Link href="/checkout" className="cart-checkout-pill">
+              <ShoppingBag size={21} aria-hidden="true" /> Checkout
               <strong>{money(cart.totals.subtotal)}</strong>
-            </div>
-            {cart.isCheckoutable ? (
-              <Link href="/checkout" className="button button-dark">
-                Checkout <ArrowRight size={16} />
-              </Link>
-            ) : (
-              <button type="button" className="button button-dark" disabled>
-                Update bag
-              </button>
-            )}
-          </div>
+            </Link>
+          ) : (
+            <button type="button" className="cart-checkout-pill" disabled>
+              Update your bag to continue
+            </button>
+          )}
         </>
       )}
     </div>

@@ -1,4 +1,4 @@
-import { trustedClientIP } from "@/lib/proxy-security";
+import { createRateLimit } from "@/lib/rate-limit";
 import { routineContext, type AdvisorReply, type RoutineConversation } from "@/lib/routine-advisor";
 import type { ApiEnvelope } from "@/lib/types";
 import { parseRoutineReply, routineCatalog, routineInput, routineInstructions } from "./advisor";
@@ -9,28 +9,7 @@ export const maxDuration = 50;
 
 const chatID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 const turnID = /^[a-z0-9-]{1,40}$/;
-const WINDOW_MS = 60_000;
-const requests = new Map<string, number>();
-let windowEndsAt = 0;
-let requestsInWindow = 0;
-
-function allowRequest(request: Request) {
-  const now = Date.now();
-  if (now >= windowEndsAt) {
-    requests.clear();
-    requestsInWindow = 0;
-    windowEndsAt = now + WINDOW_MS;
-  }
-  if (requestsInWindow >= 120) return false;
-  const ip = trustedClientIP(request);
-  if (ip) {
-    const count = requests.get(ip) ?? 0;
-    if (count >= 18) return false;
-    requests.set(ip, count + 1);
-  }
-  requestsInWindow++;
-  return true;
-}
+const allowRequest = createRateLimit({ total: 120, perVisitor: 18 });
 
 function errorResponse(message: string, status: number, retryAfter?: string | null) {
   return Response.json(

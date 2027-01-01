@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, MapPin, Pencil, Plus, Trash2 } from "lucide-react";
+import { CountyField, StreetField } from "@/components/address-fields";
 import { apiRequest } from "@/lib/client-api";
 import type { SavedAddress } from "@/lib/types";
 import { accountHref } from "./account-menu";
@@ -103,7 +104,7 @@ export function AddressBook({ compact = false }: { compact?: boolean }) {
             Saved addresses
           </h2>
           <p className="mt-1.5 text-sm text-emmac-muted">
-            Use these details during checkout. You can save up to 10.
+            Addresses you use at checkout are saved here. You can keep up to 10.
           </p>
         </div>
         {compact ? (
@@ -313,17 +314,15 @@ export function AddressBook({ compact = false }: { compact?: boolean }) {
                 onChange={(event) => setDraft({ ...draft, phone: event.target.value })}
               />
             </label>
-            <label className="text-sm font-semibold text-emmac-ink sm:col-span-2">
-              Street address or estate
-              <input
-                className={inputClass}
-                required
-                maxLength={180}
-                autoComplete="street-address"
+            <div className="sm:col-span-2">
+              <StreetField
+                labelClassName="text-sm font-semibold text-emmac-ink"
+                inputClassName={inputClass}
                 value={draft.addressLine}
-                onChange={(event) => setDraft({ ...draft, addressLine: event.target.value })}
+                onChange={(addressLine) => setDraft({ ...draft, addressLine })}
+                onPlace={(place) => setDraft({ ...draft, ...place })}
               />
-            </label>
+            </div>
             <label className="text-sm font-semibold text-emmac-ink">
               Town or area
               <input
@@ -335,17 +334,12 @@ export function AddressBook({ compact = false }: { compact?: boolean }) {
                 onChange={(event) => setDraft({ ...draft, town: event.target.value })}
               />
             </label>
-            <label className="text-sm font-semibold text-emmac-ink">
-              County
-              <input
-                className={inputClass}
-                required
-                maxLength={80}
-                autoComplete="address-level1"
-                value={draft.county}
-                onChange={(event) => setDraft({ ...draft, county: event.target.value })}
-              />
-            </label>
+            <CountyField
+              labelClassName="text-sm font-semibold text-emmac-ink"
+              triggerClassName="mt-1.5 min-h-11 bg-white px-3.5 text-base font-semibold sm:text-sm"
+              value={draft.county}
+              onChange={(county) => setDraft({ ...draft, county })}
+            />
           </div>
           <label className="mt-4 flex items-center gap-2 text-sm text-emmac-ink">
             <input

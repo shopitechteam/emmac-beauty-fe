@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { JsonLd } from "@/components/json-ld";
+import { MobileAppBar } from "@/components/mobile-app-bar";
 import { buildFaq, type DeliveryInfo } from "@/lib/faq";
 import { getPublic } from "@/lib/server-api";
 import { breadcrumbJsonLd, pageMetadata, websiteId } from "@/lib/seo";
@@ -17,7 +18,8 @@ export default async function FaqPage() {
   const url = absoluteUrl("/faq");
   return (
     <>
-      <div className="page-intro">
+      <MobileAppBar title="Help & FAQs" backHref="/" />
+      <div className="page-intro faq-intro">
         <div className="container">
           <span className="eyebrow">Here to help</span>
           <h1>

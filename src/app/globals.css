@@ -171,7 +171,9 @@ body {
   color: var(--cocoa);
   font-size: 13px;
   font-weight: 700;
-  transition: border-color 0.2s, color 0.2s;
+  transition:
+    border-color 0.2s,
+    color 0.2s;
 }
 .account-link:hover {
   border-color: var(--rose);
@@ -256,7 +258,9 @@ body {
   border-radius: 12px;
   background: var(--paper);
   box-shadow: 0 4px 18px rgb(63 42 44 / 6%);
-  transition: border-color 0.2s, box-shadow 0.2s;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
 }
 .search-bar:focus-within {
   border-color: var(--rose);
@@ -738,6 +742,9 @@ body {
 }
 .empty-state svg {
   color: var(--rose);
+}
+.empty-state .button svg {
+  color: inherit;
 }
 .breadcrumbs {
   display: flex;
@@ -2211,7 +2218,10 @@ body:has(.back-to-top) :is(.routine-launch-float, .routine-widget) {
 }
 @media (prefers-reduced-motion: no-preference) {
   .routine-launch-float {
-    transition: background-color 220ms ease, border-color 220ms ease, color 220ms ease;
+    transition:
+      background-color 220ms ease,
+      border-color 220ms ease,
+      color 220ms ease;
   }
   .routine-launch-icon {
     transition: background-color 220ms ease;
@@ -2222,7 +2232,10 @@ body:has(.back-to-top) :is(.routine-launch-float, .routine-widget) {
   width: min(500px, calc(100vw - var(--routine-dock-inset) * 2));
   height: min(
     720px,
-    calc(100dvh - var(--routine-dock-inset) - var(--routine-dock-bottom) - var(--routine-launch-size) - 12px)
+    calc(
+      100dvh - var(--routine-dock-inset) - var(--routine-dock-bottom) - var(--routine-launch-size) -
+        12px
+    )
   );
   filter: drop-shadow(0 18px 35px rgb(63 42 44 / 20%));
 }

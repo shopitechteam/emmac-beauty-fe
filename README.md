@@ -14,6 +14,7 @@ NEXT_PUBLIC_MEDIA_HOSTS=media.shopi.co.ke
 AI_PROVIDER=auto
 OPENAI_API_KEY=
 GEMINI_API_KEY=
+GOOGLE_PLACES_API_KEY=
 ```
 
 All settings live in this one file. Git ignores it because it holds secrets, so never commit it. Then:
@@ -43,6 +44,10 @@ The storefront renders catalogue and product information on the server. It inclu
 The Next.js server routes forward only storefront REST paths to Go. API keys and access/refresh tokens stay in HTTP-only cookies or on the server. A guest cart is stored with an HTTP-only cart cookie and merged when the buyer signs in. A checkout attempt reuses its `Idempotency-Key` until the API returns an order. The order page polls while M-Pesa is pending and offers a manual verification button.
 
 The Go API's local Daraja credentials are production credentials. Setting its `MPESA_CALLBACK_BASE_URL` and placing a real M-Pesa order can charge a buyer. No live charge is made by this project setup.
+
+### Address search
+
+Set `GOOGLE_PLACES_API_KEY` to a Google Cloud key with **Places API (New)** enabled. The server route `/api/places` uses it to suggest Kenyan addresses to signed-in customers at checkout and in the address book, and fills in the town and county of the one they choose. The key stays on the server. If you restrict it, restrict it by server IP address, not by website. Without the key, customers type the address themselves.
 
 ## AI skin guide
 
@@ -77,6 +82,5 @@ bun run build
 Set `GOOGLE_CLIENT_ID` to the same Google Identity Services web client ID in the storefront and the Go API. The sign-in button uses the browser credential flow, so a client secret and redirect URI are unnecessary. Add the storefront’s exact scheme, host and port under **Authorized JavaScript origins** for that Google web client, including the development origin used by your browser. See [Google’s client setup](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid).
 
 An existing email account confirms its Emmac password the first time it connects to Google. New Google accounts can set an Emmac password in **Password & security**.
-
 
 Behind a managed ingress that always overwrites a single client-IP header, set `TRUSTED_CLIENT_IP_HEADER` to that header's name. The storefront sends the validated address as `X-Forwarded-For` for its API proxy routes. The Go API must separately trust only the immediate storefront or gateway addresses through `TRUSTED_PROXY_CIDRS`. Leave both settings empty unless you control the forwarding chain.
