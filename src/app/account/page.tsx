@@ -101,7 +101,7 @@ function AccountContent() {
         <div className="container py-20">
           <div className="mx-auto max-w-lg rounded-2xl border border-emmac-line bg-emmac-paper p-8 text-center">
             <h2 className="font-emmac-display text-3xl text-emmac-berry">
-              We couldn&apos;t load your account
+              We couldn&apos;t load your account.
             </h2>
             <p className="mt-3 text-sm text-emmac-muted">{error.message}</p>
             <button
