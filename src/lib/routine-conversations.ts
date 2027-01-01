@@ -1,232 +1,266 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
 import {
-  MAX_ROUTINE_REPLY,
-  MAX_ROUTINE_TURNS,
-  type AdvisorMessage,
-  type AdvisorReply,
-  type Audience,
+  useInfiniteQuery,
+  useMutation,
+  useMutationState,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { useSyncExternalStore } from "react";
+import { ApiError, getSession } from "./client-api";
+import type {
+  AdvisorReply,
+  Audience,
+  RoutineConversation,
+  RoutineHistory,
+  RoutineTurn,
 } from "./routine-advisor";
+import type { AccountUser, ApiEnvelope } from "./types";
 
-type Entry = { from: "customer"; text: string } | { from: "agent"; reply: AdvisorReply };
+async function storageRequest<T>(path: string, method = "GET", body?: object): Promise<T> {
+  const response = await fetch(`/api/routine/chats${path}`, {
+    method,
+    ...(body
+      ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
+      : {}),
+    cache: "no-store",
+    signal: AbortSignal.timeout(20_000),
+  });
+  const result = (await response.json()) as ApiEnvelope<T>;
+  if (!response.ok || !result.success) {
+    throw new ApiError(
+      result.success ? "Chat history is unavailable." : result.error.message,
+      response.status,
+    );
+  }
+  return result.data;
+}
 
-type Conversation = {
+type Send = {
+  chatId: string;
+  turnId: string;
+  audience?: Audience;
+  text?: string;
+  create?: boolean;
+};
+
+class SendError extends Error {
+  constructor(
+    message: string,
+    readonly savingQuestion: boolean,
+  ) {
+    super(message);
+  }
+}
+
+export function useRoutineChats(selection?: string | null) {
+  const client = useQueryClient();
+  const session = useQuery({
+    queryKey: ["me"],
+    queryFn: () => getSession<AccountUser | null>(),
+    retry: false,
+  });
+  const guest =
+    session.data === null || (session.error instanceof ApiError && session.error.status === 401);
+  const identity = session.data?.id ?? (guest ? "guest" : "");
+  const historyKey = ["routine-history", identity] as const;
+  const chatKey = (chatId: string) => ["routine-chat", identity, chatId] as const;
+  const sendKey = ["routine-send", identity] as const;
+
+  const history = useInfiniteQuery({
+    queryKey: historyKey,
+    queryFn: ({ pageParam }) => storageRequest<RoutineHistory>(`?page=${pageParam}&limit=30`),
+    enabled: Boolean(identity),
+    initialPageParam: 1,
+    getNextPageParam: (last, pages) => (last.hasMore ? pages.length + 1 : undefined),
+    retry: false,
+  });
+  const pages = history.data?.pages;
+  const recent = pages?.[0];
+  const chats = pages?.flatMap((page) => page.items) ?? [];
+  const activeId = selection === undefined ? chats[0]?.id : selection;
+  const sends = useMutationState({
+    filters: { mutationKey: sendKey, exact: true },
+    select: ({ state }) => ({
+      input: state.variables as Send,
+      error: state.error instanceof SendError ? state.error : undefined,
+      status: state.status,
+    }),
+  });
+  const latest = sends.findLast(({ input }) => input.chatId === activeId);
+  const sending = latest?.status === "pending";
+  const detail = useQuery({
+    queryKey: chatKey(activeId ?? ""),
+    queryFn: () => storageRequest<RoutineConversation>(`/${activeId}`),
+    enabled: Boolean(identity && activeId && !(sending && latest.input.create)),
+    retry: false,
+  });
+
+  const send = useMutation({
+    mutationKey: sendKey,
+    mutationFn: async (input: Send) => {
+      const { chatId, turnId, text, create, audience } = input;
+      if (text !== undefined) {
+        try {
+          const chat = await storageRequest<RoutineConversation>(
+            `/${chatId}/turns/${turnId}`,
+            "PUT",
+            { text, create, audience },
+          );
+          await client.cancelQueries({ queryKey: chatKey(chatId) });
+          client.setQueryData(chatKey(chatId), chat);
+          void client.invalidateQueries({ queryKey: historyKey });
+        } catch (error) {
+          throw new SendError(
+            error instanceof ApiError
+              ? error.message
+              : "We couldn’t confirm that your question was saved. Try again.",
+            true,
+          );
+        }
+      }
+      try {
+        const response = await fetch("/api/routine", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ chatId, turnId }),
+          signal: AbortSignal.timeout(55_000),
+        });
+        const result = (await response.json()) as AdvisorReply & { error?: string };
+        if (!response.ok) throw new Error(result.error);
+        await client.cancelQueries({ queryKey: chatKey(chatId) });
+        client.setQueryData<RoutineConversation>(
+          chatKey(chatId),
+          (chat) =>
+            chat && {
+              ...chat,
+              pending: chat.pending === turnId ? undefined : chat.pending,
+              turns: chat.turns.map((turn) =>
+                turn.id === turnId ? { ...turn, reply: result } : turn,
+              ),
+            },
+        );
+      } catch (error) {
+        throw new SendError(
+          error instanceof Error && error.name === "Error" && error.message
+            ? error.message
+            : "Your question is saved. Try again to get an answer.",
+          false,
+        );
+      }
+    },
+    onSettled: (_, __, input) => {
+      void client.invalidateQueries({ queryKey: chatKey(input.chatId) });
+      void client.invalidateQueries({ queryKey: historyKey });
+    },
+  });
+
+  const transfer = useMutation({
+    mutationFn: async (kind: "guest" | "browser") => {
+      if (kind === "guest") await storageRequest("/claim", "POST");
+      else await importBrowserChats();
+    },
+    onSettled: () => client.invalidateQueries({ queryKey: historyKey }),
+  });
+
+  return {
+    headline: recent,
+    chats,
+    activeId,
+    history,
+    detail,
+    latest,
+    sending,
+    send,
+    transfer,
+    session,
+    ready: Boolean(identity && recent),
+    guest,
+  };
+}
+
+// Only the previous release's browser data is read here. New chats are stored by the API.
+const legacyKey = "emmac-routine-chats-v1";
+const legacyEvent = "emmac-routine-history-imported";
+const subscribe = (listener: () => void) => {
+  window.addEventListener("storage", listener);
+  window.addEventListener(legacyEvent, listener);
+  return () => {
+    window.removeEventListener("storage", listener);
+    window.removeEventListener(legacyEvent, listener);
+  };
+};
+
+function legacyExists() {
+  try {
+    const raw = window.localStorage.getItem(legacyKey);
+    return Boolean(raw && JSON.parse(raw)?.conversations?.length);
+  } catch {
+    return false;
+  }
+}
+
+export function useBrowserChatsAvailable() {
+  return useSyncExternalStore(subscribe, legacyExists, () => false);
+}
+
+type BrowserChat = {
   id: string;
-  title: string;
   audience?: Audience;
   updatedAt: number;
-  entries: Entry[];
+  entries: Array<{ from: "customer"; text: string } | { from: "agent"; reply: AdvisorReply }>;
 };
 
-type SavedChats = {
-  activeId: string | null;
-  conversations: Conversation[];
-};
-
-type ChatSnapshot = {
-  saved: SavedChats;
-  pending: ReadonlySet<string>;
-  errors: ReadonlyMap<string, string>;
-  storageAvailable: boolean;
-};
-
-const storageKey = "emmac-routine-chats-v1";
-const initial: ChatSnapshot = {
-  saved: { activeId: null, conversations: [] },
-  pending: new Set(),
-  errors: new Map(),
-  storageAvailable: true,
-};
-
-const listeners = new Set<() => void>();
-let snapshot = initial;
-let lastSaved: string | null | undefined;
-let listening = false;
-
-function publish(change: Partial<ChatSnapshot>) {
-  snapshot = { ...snapshot, ...change };
-  for (const listener of listeners) listener();
-}
-
-function readSavedChats(): Partial<ChatSnapshot> | undefined {
-  try {
-    const raw = window.localStorage.getItem(storageKey);
-    if (raw === lastSaved) return;
-    lastSaved = raw;
-    if (!raw) return { saved: initial.saved };
-    const saved = JSON.parse(raw) as SavedChats | null;
-    if (!saved || !Array.isArray(saved.conversations)) return { storageAvailable: false };
-    const conversations = saved.conversations.filter(
-      (chat) =>
-        chat &&
-        typeof chat.id === "string" &&
-        typeof chat.title === "string" &&
-        typeof chat.updatedAt === "number" &&
-        Array.isArray(chat.entries),
-    );
-    return {
-      saved: {
-        activeId: conversations.some((chat) => chat.id === saved.activeId) ? saved.activeId : null,
-        conversations,
-      },
-      storageAvailable: true,
-    };
-  } catch {
-    return snapshot.storageAvailable ? { storageAvailable: false } : undefined;
-  }
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
-
-function getSnapshot() {
-  if (!listening && typeof window !== "undefined") {
-    listening = true;
-    snapshot = { ...snapshot, ...readSavedChats() };
-    window.addEventListener("storage", (event) => {
-      if (event.storageArea !== window.localStorage || (event.key && event.key !== storageKey))
-        return;
-      const change = readSavedChats();
-      if (change) publish(change);
-    });
-  }
-  return snapshot;
-}
-
-export function useRoutineChats() {
-  return useSyncExternalStore(subscribe, getSnapshot, () => initial);
-}
-
-function save(update: (saved: SavedChats) => SavedChats) {
-  // Pick up changes in other tabs before writing a reply to its own conversation.
-  const latest = readSavedChats();
-  const saved = update(latest?.saved ?? getSnapshot().saved);
-  let storageAvailable = true;
-  try {
-    const raw = JSON.stringify(saved);
-    window.localStorage.setItem(storageKey, raw);
-    lastSaved = raw;
-  } catch {
-    storageAvailable = false;
-  }
-  publish({ saved, storageAvailable });
-}
-
-export function selectRoutineChat(activeId: string | null) {
-  save((saved) => ({ ...saved, activeId }));
-}
-
-function updateConversation(id: string, onUpdate: (chat: Conversation) => Conversation) {
-  save((saved) => ({
-    ...saved,
-    conversations: saved.conversations.map((chat) => (chat.id === id ? onUpdate(chat) : chat)),
-  }));
-}
-
-function replyForContext(reply: AdvisorReply) {
+async function importId(original: string, part: number) {
+  if (part === 0) return original;
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(`${original}:${part}`),
+  );
+  const hex = Array.from(new Uint8Array(digest).slice(0, 16), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
   return [
-    reply.message,
-    ...(reply.routine?.steps.map(
-      ({ when, title, why, product }) =>
-        `${when}: ${title}. ${why}${product ? ` Suggested: ${product.name}.` : ""}`,
-    ) ?? []),
-    ...reply.products.map(({ name }) => `Suggested: ${name}.`),
-  ]
-    .join("\n")
-    .slice(0, MAX_ROUTINE_REPLY);
+    hex.slice(0, 8),
+    hex.slice(8, 12),
+    hex.slice(12, 16),
+    hex.slice(16, 20),
+    hex.slice(20),
+  ].join("-");
 }
 
-async function ask(conversation: Conversation) {
-  const { id } = conversation;
-  if (snapshot.pending.has(id)) return;
-  const last = conversation.entries.at(-1);
-  if (last?.from !== "customer") return;
-
-  const errors = new Map(snapshot.errors);
-  errors.delete(id);
-  publish({ pending: new Set([...snapshot.pending, id]), errors });
-
-  try {
-    const messages = conversation.entries
-      .slice(-MAX_ROUTINE_TURNS)
-      .map<AdvisorMessage>((entry) =>
-        entry.from === "customer"
-          ? { role: "user", text: entry.text }
-          : { role: "assistant", text: replyForContext(entry.reply) },
-      );
-    const response = await fetch("/api/routine", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ audience: conversation.audience, messages }),
-      signal: AbortSignal.timeout(40_000),
-    });
-    if (!response.ok) {
-      const result = (await response.json().catch(() => null)) as { error?: string } | null;
-      throw new Error(result?.error || "The AI skin guide is temporarily unavailable.");
+async function importBrowserChats() {
+  const raw = window.localStorage.getItem(legacyKey);
+  if (!raw) return;
+  const { conversations } = JSON.parse(raw) as { conversations: BrowserChat[] };
+  for (const chat of conversations) {
+    const turns: RoutineTurn[] = [];
+    for (const entry of chat.entries) {
+      if (entry.from === "customer") turns.push({ id: `import-${turns.length}`, text: entry.text });
+      else {
+        const previous = turns.at(-1);
+        if (!previous || previous.reply || entry.from !== "agent")
+          throw new Error("This browser history could not be read.");
+        previous.reply = entry.reply;
+      }
     }
-    const reply = (await response.json()) as AdvisorReply;
-    updateConversation(id, (current) => {
-      const latest = current.entries.at(-1);
-      if (
-        latest?.from !== "customer" ||
-        latest.text !== last.text ||
-        current.entries.length !== conversation.entries.length
-      )
-        return current;
-      return {
-        ...current,
-        updatedAt: Date.now(),
-        entries: [...current.entries, { from: "agent", reply }],
-      };
-    });
-  } catch (failure) {
-    publish({
-      errors: new Map(snapshot.errors).set(
-        id,
-        failure instanceof Error && failure.name === "Error"
-          ? failure.message
-          : "The AI skin guide couldn’t answer. Please try again.",
-      ),
-    });
-  } finally {
-    const pending = new Set(snapshot.pending);
-    pending.delete(id);
-    publish({ pending });
-  }
-}
-
-export function sendRoutineMessage(
-  id: string | undefined,
-  audience: Audience | undefined,
-  text: string,
-) {
-  if (id && snapshot.pending.has(id)) return;
-  const entry: Entry = { from: "customer", text };
-  const updatedAt = Date.now();
-  save((saved) => {
-    const previous = saved.conversations.find((chat) => chat.id === id);
-    const chat: Conversation = previous
-      ? { ...previous, updatedAt, entries: [...previous.entries, entry] }
-      : {
-          id: crypto.randomUUID(),
-          title: text.replace(/\s+/g, " ").slice(0, 80),
-          audience,
-          updatedAt,
-          entries: [entry],
-        };
-    return {
-      activeId: chat.id,
-      conversations: [chat, ...saved.conversations.filter((existing) => existing.id !== id)],
+    const payload = {
+      audience: chat.audience,
+      updatedAt: new Date(chat.updatedAt).toISOString(),
+      turns,
     };
-  });
-  const chat = snapshot.saved.conversations[0];
-  if (chat) void ask(chat);
-}
-
-export function retryRoutineChat(id: string) {
-  const chat = getSnapshot().saved.conversations.find((item) => item.id === id);
-  if (chat) void ask(chat);
+    const size = new TextEncoder().encode(JSON.stringify(payload)).byteLength;
+    const batch = turns.length <= 400 && size < 800_000 ? Math.max(1, turns.length) : 30;
+    for (let start = 0; start < turns.length; start += batch) {
+      const id = await importId(chat.id, start / batch);
+      if (!/^[a-f0-9-]{36}$/.test(id)) throw new Error("This browser history could not be read.");
+      await storageRequest(`/${id}/import`, "POST", {
+        ...payload,
+        turns: turns.slice(start, start + batch),
+      });
+    }
+  }
+  if (window.localStorage.getItem(legacyKey) === raw) window.localStorage.removeItem(legacyKey);
+  window.dispatchEvent(new Event(legacyEvent));
 }

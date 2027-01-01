@@ -416,7 +416,8 @@
 .flow-cart-item {
   display: grid;
   grid-template-columns: 122px minmax(0, 1fr) auto;
-  gap: 18px;
+  grid-template-rows: auto 1fr;
+  gap: 0 18px;
   padding: 18px;
   border: 1px solid var(--line);
   border-radius: 14px;
@@ -424,6 +425,7 @@
 }
 .flow-cart-image {
   position: relative;
+  grid-row: 1 / -1;
   width: 122px;
   height: 133px;
   overflow: hidden;
@@ -460,8 +462,10 @@
   font-weight: 600;
 }
 .flow-cart-actions {
+  grid-column: 2 / -1;
   display: flex;
   align-items: center;
+  align-self: start;
   gap: 16px;
   margin-top: 15px;
 }
@@ -543,7 +547,7 @@
 .flow-summary-trust svg {
   color: var(--rose);
 }
-.flow-mobile-cta {
+.cart-checkout-pill {
   display: none;
 }
 .checkout-secure {
@@ -751,58 +755,6 @@
   .flow-page {
     margin-top: 20px;
     margin-bottom: 65px;
-  }
-  .cart-page {
-    padding-bottom: 75px;
-  }
-  .flow-cart-item {
-    grid-template-columns: 90px minmax(0, 1fr);
-    gap: 13px;
-    padding: 12px;
-  }
-  .flow-cart-image {
-    width: 90px;
-    height: 100px;
-  }
-  .flow-cart-copy h2 {
-    font-size: 18px;
-  }
-  .flow-cart-price {
-    grid-column: 2;
-    font-size: 16px;
-  }
-  .flow-cart-actions {
-    margin-top: 10px;
-  }
-  .cart-page .flow-summary .button {
-    display: none;
-  }
-  .flow-mobile-cta {
-    position: fixed;
-    inset: auto 0 0;
-    z-index: 40;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 12px 18px max(12px, env(safe-area-inset-bottom));
-    border-top: 1px solid var(--line);
-    background: var(--paper);
-    box-shadow: 0 -6px 22px #3f2a2c12;
-  }
-  .flow-mobile-cta > div {
-    display: grid;
-  }
-  .flow-mobile-cta small {
-    color: var(--muted);
-    font-size: 12px;
-  }
-  .flow-mobile-cta strong {
-    font-size: 18px;
-  }
-  .flow-mobile-cta .button {
-    min-height: 45px;
-    padding: 0 15px;
   }
   .checkout-steps > div {
     gap: 6px;
@@ -1565,11 +1517,67 @@
   color: var(--rose);
   text-decoration: underline;
 }
-.shop-filter-scrim {
+.shop-filter-scrim,
+.shop-sticky-bar {
   display: none;
 }
 .shop-rework .browse-layout {
   scroll-margin-top: 22px;
+}
+/* Four bouncing dots while the next page of products loads. */
+.shop-loader {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 8px;
+  height: 48px;
+  margin-top: 42px;
+  padding-bottom: 12px;
+}
+.shop-loader i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--berry);
+  animation: shop-loader-bounce 1.1s infinite;
+}
+.shop-loader i:nth-of-type(2) {
+  background: var(--rose);
+  animation-delay: 0.13s;
+}
+.shop-loader i:nth-of-type(3) {
+  background: var(--pink);
+  animation-delay: 0.26s;
+}
+.shop-loader i:nth-of-type(4) {
+  background: #e3a3b5;
+  animation-delay: 0.39s;
+}
+/* Eases out on the way up and in on the way down, with a small squash on landing. */
+@keyframes shop-loader-bounce {
+  0%,
+  60%,
+  100% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+  }
+  25% {
+    transform: translateY(-20px);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.3);
+  }
+  50% {
+    transform: translateY(1px) scale(1.15, 0.85);
+  }
+}
+@keyframes shop-loader-fade {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shop-loader i {
+    animation-name: shop-loader-fade;
+  }
 }
 .shop-end {
   margin: 42px 0 0;
@@ -1577,15 +1585,19 @@
   font-size: 13px;
   text-align: center;
 }
+:root {
+  --back-to-top-bottom: max(20px, env(safe-area-inset-bottom));
+  --back-to-top-size: 48px;
+}
 .back-to-top {
   position: fixed;
   z-index: 40;
   right: max(20px, env(safe-area-inset-right));
-  bottom: max(20px, env(safe-area-inset-bottom));
+  bottom: var(--back-to-top-bottom);
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 48px;
+  width: var(--back-to-top-size);
+  height: var(--back-to-top-size);
   border: 0;
   border-radius: 50%;
   background: var(--berry);
@@ -1647,6 +1659,48 @@
     z-index: 81;
     border: 0;
     background: #28182099;
+  }
+  /* Slides out from behind the app bar (z-index 30) once the toolbar is gone. */
+  .shop-sticky-bar {
+    display: block;
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 29;
+    padding: 8px env(safe-area-inset-right) 8px env(safe-area-inset-left);
+    border-bottom: 1px solid var(--line);
+    background: var(--paper);
+    box-shadow: 0 8px 20px #2d1b2014;
+    visibility: hidden;
+    transform: translateY(-100%);
+    transition:
+      transform 0.2s ease-in,
+      visibility 0s 0.2s;
+  }
+  .shop-sticky-bar.is-visible {
+    visibility: visible;
+    transform: none;
+    transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .shop-sticky-bar .container {
+    display: flex;
+    gap: 10px;
+  }
+  .shop-sticky-bar .browse-filter-toggle {
+    flex: 1 0 auto;
+    justify-content: center;
+    height: 44px;
+  }
+  .shop-sticky-bar .shop-sort {
+    flex: 1 1 170px;
+    min-width: 0;
+  }
+  .shop-sticky-bar .shop-sort > span {
+    display: none;
+  }
+  .shop-sticky-bar .shop-sort button {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
   }
   .shop-filter-body {
     flex: 1;
@@ -2620,9 +2674,13 @@ body {
 @media (max-width: 760px) {
   body:has(.mobile-app-bar) > :is(.announcement, .site-header),
   .footer-desktop-only,
+  .faq-intro,
   .shop-rework :is(.shop-hero, .flow-back),
   .cart-page :is(.flow-page-heading, .flow-back) {
     display: none;
+  }
+  .faq-list {
+    padding-block: 24px 40px;
   }
   .mobile-app-bar {
     position: sticky;
@@ -2637,6 +2695,9 @@ body {
       max(8px, env(safe-area-inset-left));
     border-bottom: 1px solid var(--line);
     background: var(--paper);
+  }
+  .shop-sticky-bar {
+    top: calc(54px + env(safe-area-inset-top));
   }
   .shop-rework .browse-layout {
     scroll-margin-top: calc(54px + env(safe-area-inset-top));
@@ -2715,12 +2776,6 @@ body {
     padding-bottom: max(18px, calc(env(safe-area-inset-bottom) + 6px));
   }
 }
-@media (max-width: 600px) {
-  body:has(.bottom-tabs) .flow-mobile-cta {
-    bottom: var(--tabs-height);
-    padding-bottom: 12px;
-  }
-}
 @media (max-width: 360px) {
   .announcement {
     gap: 6px;
@@ -2729,8 +2784,15 @@ body {
     white-space: nowrap;
   }
 }
+@media (prefers-reduced-motion: reduce) {
+  .shop-sticky-bar,
+  .shop-sticky-bar.is-visible {
+    transition: none;
+  }
+}
 @media print {
-  .bottom-tabs {
+  .bottom-tabs,
+  .shop-sticky-bar {
     display: none;
   }
 }

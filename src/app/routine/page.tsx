@@ -13,9 +13,9 @@ export const metadata = pageMetadata({
 export default async function RoutinePage({
   searchParams,
 }: {
-  searchParams: Promise<{ for?: string }>;
+  searchParams: Promise<{ for?: string; chat?: string }>;
 }) {
-  const { for: audience } = await searchParams;
+  const { for: audience, chat } = await searchParams;
   const preset = audience === "him" || audience === "her" ? audience : undefined;
   return (
     <div className="routine-route">
@@ -30,7 +30,7 @@ export default async function RoutinePage({
       </div>
       <MobileAppBar title="Routine" backHref={audience === "him" ? "/about" : "/"} />
       <section className="container routine-page section">
-        <RoutineChat key={preset} audience={preset} />
+        <RoutineChat key={preset} audience={preset} initialChat={chat === "new" ? null : chat} />
       </section>
     </div>
   );

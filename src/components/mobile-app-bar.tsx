@@ -3,6 +3,7 @@
 import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { returnTo } from "@/lib/history";
 
 export function MobileAppBar({
   title,
@@ -11,6 +12,7 @@ export function MobileAppBar({
   onBack,
   backLabel = "Back",
   backToParent = false,
+  backWithin,
   endAction,
 }: {
   title: string;
@@ -18,8 +20,15 @@ export function MobileAppBar({
   backLabel?: string;
   endAction?: ReactNode;
 } & (
-  | { backHref: string; backToParent?: boolean; onBack?: never }
-  | { onBack: () => void; backHref?: never; backToParent?: never }
+  | {
+      backHref: string;
+      /** Go back only to backHref itself, not to whichever page came before. */
+      backToParent?: boolean;
+      /** Go back only to the last page at or under this path, such as /shop. */
+      backWithin?: string;
+      onBack?: never;
+    }
+  | { onBack: () => void; backHref?: never; backToParent?: never; backWithin?: never }
 )) {
   const backClass =
     "grid size-11 place-items-center rounded-full text-emmac-berry active:bg-emmac-pale";
@@ -38,24 +47,13 @@ export function MobileAppBar({
           aria-label={backLabel}
           className={backClass}
           onNavigate={(event) => {
-            const history = window.navigation;
-            if (!history?.currentEntry) return;
-
-            const previousPage = history
-              .entries()
-              .slice(0, history.currentEntry.index)
-              .findLast(({ url }) => {
-                if (!url) return false;
-                const page = new URL(url);
-                return backToParent
-                  ? page.pathname + page.search === backHref
-                  : page.pathname !== window.location.pathname;
-              });
-
-            if (previousPage) {
-              event.preventDefault();
-              history.traverseTo(previousPage.key);
-            }
+            const returned = returnTo((url) => {
+              if (backWithin)
+                return url.pathname === backWithin || url.pathname.startsWith(`${backWithin}/`);
+              if (backToParent) return url.pathname + url.search === backHref;
+              return url.pathname !== window.location.pathname;
+            });
+            if (returned) event.preventDefault();
           }}
         >
           {backIcon}

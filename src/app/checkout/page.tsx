@@ -4,18 +4,16 @@ import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight, Check, LockKeyhole, PackageCheck, Smartphone } from "lucide-react";
 import {
-  ArrowLeft,
-  ArrowRight,
-  Check,
-  LockKeyhole,
-  MapPin,
-  PackageCheck,
-  Smartphone,
-  Truck,
-} from "lucide-react";
+  AddressForm,
+  MAX_ADDRESSES,
+  SavedAddressPicker,
+  type AddressDraft,
+} from "@/components/checkout-address";
 import { MobileAppBar } from "@/components/mobile-app-bar";
 import { apiRequest, getSession, ApiError } from "@/lib/client-api";
+import { returnTo } from "@/lib/history";
 import { money } from "@/lib/site";
 import type { AccountUser, Cart, DeliveryOption, Order, SavedAddress } from "@/lib/types";
 
@@ -58,7 +56,7 @@ export default function CheckoutPage() {
     queryKey: ["delivery-options"],
     queryFn: () => apiRequest<{ options: DeliveryOption[] }>("delivery-options"),
   });
-  const { data: savedAddresses } = useQuery({
+  const { data: savedAddresses = [], isLoading: addressesLoading } = useQuery({
     queryKey: ["addresses"],
     queryFn: () => apiRequest<SavedAddress[]>("auth/addresses"),
     enabled: Boolean(me?.id),
@@ -66,36 +64,66 @@ export default function CheckoutPage() {
   const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
   const [option, setOption] = useState("");
   const [chosenMethod, setMethod] = useState<"mpesa" | "cod">("mpesa");
-  const [address, setAddress] = useState({
-    firstName: "",
-    lastName: "",
-    phone: "",
+  // The address form: "new", the id of the saved address being edited, or closed.
+  const [editing, setEditing] = useState<string | null>(null);
+  const [typed, setTyped] = useState<AddressDraft | null>(null);
+  const [mpesaPhone, setMpesaPhone] = useState<string | null>(null);
+  const selectedSaved =
+    savedAddresses.find((item) => item.id === selectedAddressId) ||
+    savedAddresses.find((item) => item.isDefault) ||
+    savedAddresses[0];
+  const editedAddress = savedAddresses.find((item) => item.id === editing);
+  const formOpen = editing !== null || !selectedSaved;
+  const draft: AddressDraft = typed ?? {
+    label: "Home",
+    firstName: me?.firstName ?? "",
+    lastName: me?.lastName ?? "",
+    phone: me?.phone ?? "",
     addressLine: "",
     town: "",
     county: "",
-  });
-  const [mpesaPhone, setMpesaPhone] = useState<string | null>(null);
-  const selectedSaved =
-    selectedAddressId === "new"
-      ? undefined
-      : savedAddresses?.find((item) => item.id === selectedAddressId) ||
-        savedAddresses?.find((item) => item.isDefault) ||
-        savedAddresses?.[0];
-  const deliveryAddress = selectedSaved
-    ? {
-        firstName: selectedSaved.firstName,
-        lastName: selectedSaved.lastName,
-        phone: selectedSaved.phone,
-        addressLine: selectedSaved.addressLine,
-        town: selectedSaved.town,
-        county: selectedSaved.county,
-      }
-    : address;
-  const paymentPhone = mpesaPhone ?? deliveryAddress.phone;
-  const updateAddress = (field: keyof typeof address, value: string) => {
-    setAddress({ ...deliveryAddress, [field]: value });
-    setSelectedAddressId("new");
+    isDefault: false,
   };
+  const chosen = formOpen || !selectedSaved ? draft : selectedSaved;
+  const deliveryAddress = {
+    firstName: chosen.firstName,
+    lastName: chosen.lastName,
+    phone: chosen.phone,
+    addressLine: chosen.addressLine,
+    town: chosen.town,
+    county: chosen.county,
+  };
+  const paymentPhone = mpesaPhone ?? deliveryAddress.phone;
+  const addressBookFull = !editedAddress && savedAddresses.length >= MAX_ADDRESSES;
+  const saveAddress = useMutation({
+    mutationFn: () =>
+      apiRequest<SavedAddress>(
+        editedAddress ? `auth/addresses/${editedAddress.id}` : "auth/addresses",
+        { method: editedAddress ? "PATCH" : "POST", body: JSON.stringify(draft) },
+      ),
+    onSuccess: (saved) => {
+      client.setQueryData<SavedAddress[]>(["addresses"], (current = []) => {
+        const others = current
+          .filter((item) => item.id !== saved.id)
+          .map((item) => (saved.isDefault ? { ...item, isDefault: false } : item));
+        return [...others, saved];
+      });
+      client.invalidateQueries({ queryKey: ["addresses"] });
+      setSelectedAddressId(saved.id);
+      closeAddressForm();
+    },
+  });
+  function openAddressForm(id: string, values: AddressDraft | null) {
+    setEditing(id);
+    setTyped(values);
+    setMpesaPhone(null);
+    saveAddress.reset();
+  }
+  function closeAddressForm() {
+    setEditing(null);
+    setTyped(null);
+    saveAddress.reset();
+  }
   // Zones serve listed counties; until a county is typed, every zone is shown.
   const county = deliveryAddress.county
     .trim()
@@ -142,18 +170,32 @@ export default function CheckoutPage() {
     onSuccess: (data) => {
       sessionStorage.removeItem("emmac_checkout_key");
       client.invalidateQueries({ queryKey: ["cart"] });
+      // The API also saves the address of every order it accepts.
+      client.invalidateQueries({ queryKey: ["addresses"] });
       router.push(`/orders/${data.order.reference}`);
     },
   });
-  const next = () => {
+  const next = async () => {
     if (!form.current?.reportValidity()) return;
-    if (step === "delivery" && selected) setStep("payment");
-    else if (step === "payment") setStep("review");
+    if (step === "delivery" && selected) {
+      if (formOpen && !addressBookFull) {
+        try {
+          await saveAddress.mutateAsync();
+        } catch {
+          // A failed edit is shown. A new address can still be ordered to, and
+          // the API saves it again with the order.
+          if (editedAddress) return;
+        }
+      }
+      setStep("payment");
+    } else if (step === "payment") setStep("review");
   };
   const back = () => {
     if (step === "review") setStep("payment");
     else if (step === "payment") setStep("delivery");
-    else router.push("/cart");
+    // Return to the bag rather than open it again, so its own back button
+    // does not lead here.
+    else if (!returnTo((url) => url.pathname === "/cart")) router.replace("/cart");
   };
   const backLabel = step === "delivery" ? "Back to bag" : "Previous step";
   const content = (
@@ -170,7 +212,7 @@ export default function CheckoutPage() {
           <LockKeyhole size={16} /> Secure checkout
         </span>
       </div>
-      {checkingAccount || cartPending || deliveryPending ? (
+      {checkingAccount || cartPending || deliveryPending || addressesLoading ? (
         <p className="loading-line">Preparing your checkout...</p>
       ) : !me ? (
         <div className="empty-state">
@@ -236,133 +278,46 @@ export default function CheckoutPage() {
             >
               {step === "delivery" && (
                 <>
-                  {savedAddresses && savedAddresses.length > 0 && (
-                    <section className="flow-panel">
-                      <h2>
-                        <MapPin size={22} /> Saved addresses
-                      </h2>
-                      <p className="mb-4 text-sm text-emmac-muted">
-                        Choose a saved address or enter another one below.
-                      </p>
-                      <div className="grid gap-2 sm:grid-cols-2">
-                        {savedAddresses.map((item) => (
-                          <button
-                            type="button"
-                            key={item.id}
-                            onClick={() => {
-                              setSelectedAddressId(item.id);
-                              setMpesaPhone(null);
-                            }}
-                            aria-pressed={selectedSaved?.id === item.id}
-                            className={`rounded-lg border p-3 text-left text-sm ${selectedSaved?.id === item.id ? "border-emmac-rose bg-emmac-pale" : "border-emmac-line bg-white hover:border-emmac-pink"}`}
-                          >
-                            <strong className="block text-emmac-ink">
-                              {item.label}
-                              {item.isDefault ? " · Default" : ""}
-                            </strong>
-                            <span className="mt-1 block text-xs text-emmac-muted">
-                              {item.addressLine}, {item.town}, {item.county}
-                            </span>
-                          </button>
-                        ))}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedAddressId("new");
-                            setAddress({
-                              firstName: "",
-                              lastName: "",
-                              phone: "",
-                              addressLine: "",
-                              town: "",
-                              county: "",
-                            });
-                            setMpesaPhone(null);
-                          }}
-                          aria-pressed={selectedAddressId === "new"}
-                          className={`rounded-lg border p-3 text-left text-sm font-semibold ${selectedAddressId === "new" ? "border-emmac-rose bg-emmac-pale text-emmac-berry" : "border-emmac-line bg-white text-emmac-rose hover:border-emmac-pink"}`}
-                        >
-                          Use another address
-                        </button>
-                      </div>
-                    </section>
+                  {formOpen ? (
+                    <AddressForm
+                      title={
+                        editedAddress
+                          ? "Edit address"
+                          : selectedSaved
+                            ? "New address"
+                            : "Delivery address"
+                      }
+                      note={
+                        addressBookFull
+                          ? `You already have ${MAX_ADDRESSES} saved addresses, so this one is used for this order only.`
+                          : editedAddress
+                            ? "Your changes are saved when you continue."
+                            : "We’ll save this address for your next order."
+                      }
+                      draft={draft}
+                      onChange={setTyped}
+                      onCancel={selectedSaved && closeAddressForm}
+                      canChooseDefault={
+                        Boolean(selectedSaved) && !addressBookFull && !editedAddress?.isDefault
+                      }
+                    />
+                  ) : (
+                    <SavedAddressPicker
+                      addresses={savedAddresses}
+                      selectedId={selectedSaved?.id}
+                      onSelect={(item) => {
+                        setSelectedAddressId(item.id);
+                        setMpesaPhone(null);
+                      }}
+                      onEdit={({ id, ...values }) => openAddressForm(id, values)}
+                      onAdd={() => openAddressForm("new", null)}
+                    />
                   )}
-                  <section className="flow-panel">
-                    <h2>
-                      <MapPin size={22} /> Contact details
-                    </h2>
-                    <div className="two-fields">
-                      <label>
-                        First name
-                        <input
-                          required
-                          autoComplete="given-name"
-                          placeholder="e.g. Amina"
-                          value={deliveryAddress.firstName}
-                          onChange={(event) => updateAddress("firstName", event.target.value)}
-                        />
-                      </label>
-                      <label>
-                        Last name
-                        <input
-                          required
-                          autoComplete="family-name"
-                          placeholder="e.g. Kariuki"
-                          value={deliveryAddress.lastName}
-                          onChange={(event) => updateAddress("lastName", event.target.value)}
-                        />
-                      </label>
-                    </div>
-                    <label>
-                      Phone number
-                      <input
-                        required
-                        type="tel"
-                        inputMode="tel"
-                        autoComplete="tel"
-                        pattern="([+]254|254|0)[17][0-9]{8}"
-                        title="Enter a Kenyan mobile number such as 0712345678"
-                        placeholder="0712345678"
-                        value={deliveryAddress.phone}
-                        onChange={(event) => updateAddress("phone", event.target.value)}
-                      />
-                    </label>
-                  </section>
-                  <section className="flow-panel">
-                    <h2>
-                      <Truck size={22} /> Delivery address
-                    </h2>
-                    <label>
-                      Street address or estate
-                      <input
-                        required
-                        autoComplete="street-address"
-                        placeholder="e.g. Lavington, Nairobi West"
-                        value={deliveryAddress.addressLine}
-                        onChange={(event) => updateAddress("addressLine", event.target.value)}
-                      />
-                    </label>
-                    <div className="two-fields">
-                      <label>
-                        Town or area
-                        <input
-                          required
-                          autoComplete="address-level2"
-                          value={deliveryAddress.town}
-                          onChange={(event) => updateAddress("town", event.target.value)}
-                        />
-                      </label>
-                      <label>
-                        County
-                        <input
-                          required
-                          autoComplete="address-level1"
-                          value={deliveryAddress.county}
-                          onChange={(event) => updateAddress("county", event.target.value)}
-                        />
-                      </label>
-                    </div>
-                  </section>
+                  {saveAddress.isError && editedAddress && (
+                    <p role="alert" className="form-error">
+                      {saveAddress.error.message}
+                    </p>
+                  )}
                   <section className="flow-panel">
                     <h2>
                       <PackageCheck size={22} /> Delivery method
@@ -543,8 +498,15 @@ export default function CheckoutPage() {
                     )}
                   </button>
                 ) : (
-                  <button type="button" className="button button-dark full-width" onClick={next}>
-                    Continue to {step === "delivery" ? "payment" : "review"}{" "}
+                  <button
+                    type="button"
+                    className="button button-dark full-width"
+                    onClick={next}
+                    disabled={saveAddress.isPending}
+                  >
+                    {saveAddress.isPending
+                      ? "Saving address..."
+                      : `Continue to ${step === "delivery" ? "payment" : "review"}`}{" "}
                     <ArrowRight size={18} aria-hidden="true" />
                   </button>
                 )}

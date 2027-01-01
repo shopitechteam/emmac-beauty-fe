@@ -6,6 +6,7 @@ import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
 import { BottomTabs } from "@/components/bottom-tabs";
 import { Providers } from "@/components/providers";
+import { RoutineWidgetProvider } from "@/components/routine-launcher";
 import { JsonLd } from "@/components/json-ld";
 import { organizationJsonLd, websiteJsonLd, defaultOgImage } from "@/lib/seo";
 import { siteDescription, siteLegalName, siteName, siteTitle, siteUrl } from "@/lib/site";
@@ -49,10 +50,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           Skip to content
         </a>
         <Providers>
-          <Header />
-          <main id="main">{children}</main>
-          <Footer />
-          <BottomTabs />
+          <RoutineWidgetProvider>
+            <Header />
+            <main id="main">{children}</main>
+            <Footer />
+            <BottomTabs />
+          </RoutineWidgetProvider>
         </Providers>
         <JsonLd data={[organizationJsonLd(), websiteJsonLd()]} />
       </body>

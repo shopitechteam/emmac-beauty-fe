@@ -1,131 +1,103 @@
-import {
-  MAX_ROUTINE_QUESTION,
-  MAX_ROUTINE_REPLY,
-  MAX_ROUTINE_TURNS,
-  type AdvisorMessage,
-  type Audience,
-} from "@/lib/routine-advisor";
-import { siteUrl } from "@/lib/site";
+import { createRateLimit } from "@/lib/rate-limit";
+import { routineContext, type AdvisorReply, type RoutineConversation } from "@/lib/routine-advisor";
+import type { ApiEnvelope } from "@/lib/types";
 import { parseRoutineReply, routineCatalog, routineInput, routineInstructions } from "./advisor";
 import { completeRoutine, ProviderError, routineProvider } from "./providers";
+import { fromStorefront, privateHeaders, readBody, routineStorage } from "./storage";
 
-const MAX_BODY_BYTES = 96 * 1024;
-const WINDOW_MS = 60_000;
-const requests = new Map<string, number>();
-let windowEndsAt = 0;
-let requestsInWindow = 0;
+export const maxDuration = 50;
 
-function allowRequest(request: Request) {
-  const now = Date.now();
-  if (now >= windowEndsAt) {
-    requests.clear();
-    requestsInWindow = 0;
-    windowEndsAt = now + WINDOW_MS;
-  }
-  const ip =
-    request.headers.get("x-real-ip") ||
-    request.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() ||
-    "unknown";
-  const count = requests.get(ip) ?? 0;
-  if (count >= 18 || requestsInWindow >= 120) return false;
-  requests.set(ip, count + 1);
-  requestsInWindow++;
-  return true;
-}
+const chatID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
+const turnID = /^[a-z0-9-]{1,40}$/;
+const allowRequest = createRateLimit({ total: 120, perVisitor: 18 });
 
-function errorResponse(message: string, status: number) {
+function errorResponse(message: string, status: number, retryAfter?: string | null) {
   return Response.json(
     { error: message },
     {
       status,
-      headers: { "Cache-Control": "no-store", ...(status === 429 ? { "Retry-After": "60" } : {}) },
+      headers: {
+        ...privateHeaders,
+        ...(status === 429 ? { "Retry-After": retryAfter ?? "60" } : {}),
+      },
     },
   );
 }
 
-async function readConversation(request: Request) {
-  const reader = request.body?.getReader();
-  if (!reader) return;
-  const decoder = new TextDecoder();
-  let raw = "";
-  let bytes = 0;
-  while (true) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    bytes += value.byteLength;
-    if (bytes > MAX_BODY_BYTES) {
-      await reader.cancel();
-      return;
-    }
-    raw += decoder.decode(value, { stream: true });
-  }
-  const value = JSON.parse(raw + decoder.decode()) as {
-    audience?: Audience;
-    messages?: AdvisorMessage[];
-  } | null;
-  if (
-    !value ||
-    !Array.isArray(value.messages) ||
-    !value.messages.length ||
-    value.messages.length > MAX_ROUTINE_TURNS
-  )
-    return;
-  if (value.audience && value.audience !== "him" && value.audience !== "her") return;
-  const messages: AdvisorMessage[] = [];
-  for (const item of value.messages) {
-    if (item?.role !== "user" && item?.role !== "assistant") return;
-    if (typeof item.text !== "string") return;
-    const text = item.text.trim();
-    if (!text || text.length > (item.role === "user" ? MAX_ROUTINE_QUESTION : MAX_ROUTINE_REPLY))
-      return;
-    messages.push({ role: item.role, text });
-  }
-  if (messages.at(-1)?.role !== "user") return;
-  return { audience: value.audience, messages };
-}
-
 export async function POST(request: Request) {
-  const origin = request.headers.get("origin");
-  if (origin && origin !== new URL(request.url).origin && origin !== siteUrl)
+  if (!fromStorefront(request))
     return errorResponse("This request must come from Emmac Beauty.", 403);
-
   if (!request.headers.get("content-type")?.startsWith("application/json"))
     return errorResponse("Send a JSON conversation to continue.", 415);
 
-  const conversation = await readConversation(request).catch(() => undefined);
-  if (!conversation) return errorResponse("Please send a valid question and try again.", 400);
-  if (!allowRequest(request))
-    return errorResponse("The skin guide is busy. Please wait a minute and try again.", 429);
-
-  const provider = routineProvider();
-  if (!provider)
-    return errorResponse(
-      "The AI skin guide is temporarily unavailable. Please try again later.",
-      503,
-    );
+  let input: { chatId?: string; turnId?: string } | null;
+  try {
+    input = JSON.parse((await readBody(request, 2048)) ?? "");
+  } catch {
+    return errorResponse("Please send a valid question and try again.", 400);
+  }
+  if (
+    typeof input?.chatId !== "string" ||
+    !chatID.test(input.chatId) ||
+    typeof input.turnId !== "string" ||
+    !turnID.test(input.turnId)
+  ) {
+    return errorResponse("Please send a valid question and try again.", 400);
+  }
 
   try {
-    const catalogue = await routineCatalog(
-      conversation.messages,
-      AbortSignal.any([request.signal, AbortSignal.timeout(4500)]),
-    );
-    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(25_000)]);
+    const storage = await routineStorage(request);
+    const conversationPath = `/${input.chatId}`;
+    const saved = await storage(`${conversationPath}?context=latest`);
+    if (saved.status === 401) return errorResponse("Sign in again to continue this chat.", 401);
+    if (saved.status === 404) return errorResponse("This conversation could not be found.", 404);
+    if (saved.status === 429)
+      return errorResponse(
+        "The skin guide is busy. Please wait and try again.",
+        429,
+        saved.headers.get("Retry-After"),
+      );
+    if (!saved.ok) throw new Error("Could not load conversation");
+    const result = (await saved.json()) as ApiEnvelope<RoutineConversation>;
+    if (!result.success) throw new Error("Could not load conversation");
+
+    const chat = result.data;
+    const turn = chat.turns.find(({ id }) => id === input.turnId);
+    if (turn?.reply) return Response.json(turn.reply, { headers: privateHeaders });
+    if (!turn || chat.pending !== turn.id)
+      return errorResponse("Reopen the conversation to continue.", 409);
+
+    if (!allowRequest(request))
+      return errorResponse("The skin guide is busy. Please wait a minute and try again.", 429);
+    const provider = routineProvider();
+    if (!provider)
+      return errorResponse(
+        "The AI skin guide is temporarily unavailable. Please try again later.",
+        503,
+      );
+
+    const messages = routineContext(chat.turns);
+    const catalogue = await routineCatalog(messages, AbortSignal.timeout(4500));
     const text = await completeRoutine(
       provider,
       routineInstructions,
-      routineInput(conversation.audience, conversation.messages, catalogue),
-      signal,
+      routineInput(chat.audience, messages, catalogue),
+      AbortSignal.timeout(25_000),
     );
-    return Response.json(parseRoutineReply(text, catalogue), {
-      headers: { "Cache-Control": "no-store" },
-    });
+    const reply = parseRoutineReply(text, catalogue);
+    const stored = await storage(
+      `${conversationPath}/turns/${turn.id}`,
+      "PATCH",
+      JSON.stringify(reply),
+    );
+    if (!stored.ok) throw new Error("Could not save the reply");
+    const completed = (await stored.json()) as ApiEnvelope<AdvisorReply>;
+    if (!completed.success) throw new Error("Could not save the reply");
+    return Response.json(completed.data, { headers: privateHeaders });
   } catch (error) {
-    if (!request.signal.aborted) {
-      console.warn("Routine AI request failed", {
-        provider: provider.kind,
-        status: error instanceof ProviderError ? error.status : undefined,
-      });
-    }
-    return errorResponse("The AI skin guide couldn’t answer right now. Please try again.", 503);
+    console.warn("Routine AI request failed", {
+      status: error instanceof ProviderError ? error.status : undefined,
+    });
+    return errorResponse("Your question is saved. Please try again to get an answer.", 503);
   }
 }

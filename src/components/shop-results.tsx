@@ -79,9 +79,9 @@ export function ShopResults({
     initialData: initial ? { pages: [initial], pageParams: [1] } : undefined,
     retry: 1,
   });
-  const loadMore = useRef<HTMLButtonElement>(null);
-  // Infinite scroll: fetch the next page shortly before its button comes into
-  // view. After a failure it stops, and the button becomes a manual retry.
+  const loadMore = useRef<HTMLDivElement>(null);
+  // Infinite scroll: fetch the next page shortly before the loader comes into
+  // view. After a failure it stops, and a retry button takes the loader's place.
   const autoLoad = hasNextPage && !isFetching && !isFetchNextPageError && !isNavigating;
   useEffect(() => {
     const target = loadMore.current;
@@ -111,19 +111,23 @@ export function ShopResults({
             ))}
           </div>
           {hasNextPage ? (
-            <button
-              ref={loadMore}
-              type="button"
-              className="button button-outline load-more"
-              disabled={isFetchingNextPage}
-              onClick={() => fetchNextPage()}
-            >
-              {isFetchingNextPage
-                ? "Loading…"
-                : isFetchNextPageError
-                  ? "Couldn’t load more. Try again"
-                  : "See more beauty"}
-            </button>
+            isFetchNextPageError && !isFetchingNextPage ? (
+              <button
+                type="button"
+                className="button button-outline load-more"
+                onClick={() => fetchNextPage()}
+              >
+                Couldn’t load more. Try again
+              </button>
+            ) : (
+              <div ref={loadMore} className="shop-loader" role="status">
+                {isFetchingNextPage && <span className="sr-only">Loading more products…</span>}
+                <i aria-hidden="true" />
+                <i aria-hidden="true" />
+                <i aria-hidden="true" />
+                <i aria-hidden="true" />
+              </div>
+            )
           ) : (
             (data?.pages.length ?? 0) > 1 && (
               <p className="shop-end">You’ve seen all {total} finds.</p>

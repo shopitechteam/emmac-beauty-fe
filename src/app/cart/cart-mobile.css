@@ -1,0 +1,258 @@
+@media (max-width: 760px) {
+  /* Bag items first, then the free-delivery progress, then the totals. */
+  .cart-page {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    width: min(520px, calc(100% - 32px));
+    margin-block: 16px 0;
+    padding-bottom: calc(86px + env(safe-area-inset-bottom));
+  }
+
+  .cart-page .flow-grid {
+    display: contents;
+  }
+
+  .cart-page .cart-delivery-progress {
+    order: 1;
+    flex-wrap: wrap;
+    margin: 0;
+    padding: 16px;
+    border-radius: 20px;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+
+  .cart-page .cart-delivery-progress > svg {
+    flex: none;
+  }
+
+  .cart-page .cart-delivery-progress > span {
+    flex: 1;
+  }
+
+  .cart-page .flow-summary {
+    order: 2;
+    padding: 10px 18px 18px;
+    border-radius: 20px;
+  }
+
+  /* The checkout button carries the amount, so the totals are not repeated. */
+  .cart-page .flow-summary :is(h2, .button),
+  .cart-page .flow-summary .flow-summary-total {
+    display: none;
+  }
+
+  .cart-page .flow-summary > p {
+    margin-top: 8px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+    text-align: left;
+  }
+
+  .cart-page .flow-summary-trust {
+    margin-top: 12px;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .cart-page .flow-cart-item {
+    grid-template-columns: 88px minmax(0, 1fr) auto;
+    column-gap: 12px;
+    padding: 12px;
+    border-radius: 20px;
+  }
+
+  .cart-page .flow-cart-image {
+    width: 88px;
+    height: 100%;
+    min-height: 100px;
+    max-height: 124px;
+    border-radius: 14px;
+  }
+
+  .cart-page .flow-cart-copy .eyebrow {
+    overflow: hidden;
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .cart-page .flow-cart-copy h2 {
+    display: -webkit-box;
+    overflow: hidden;
+    margin: 2px 0;
+    font-family: var(--sans);
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: normal;
+    line-height: 1.3;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .cart-page .flow-cart-copy p {
+    margin: 2px 0 0;
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .cart-page .flow-cart-price {
+    color: var(--rose);
+    font-size: 15px;
+  }
+
+  .cart-page .flow-cart-actions {
+    align-self: end;
+    justify-content: space-between;
+    margin-top: 8px;
+  }
+
+  /* 32px circles inside 44px tap targets. */
+  .cart-page .quantity-control {
+    display: inline-flex;
+    align-items: center;
+    width: auto;
+    min-width: 0;
+    height: 44px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--pale);
+  }
+
+  .cart-page .quantity-control button {
+    width: 44px;
+    height: 44px;
+    padding: 6px;
+    border-radius: 50%;
+    background: var(--paper) content-box;
+    color: var(--berry);
+    font-size: 18px;
+    line-height: 1;
+  }
+
+  .cart-page .quantity-control button:last-child {
+    background-color: var(--berry);
+    color: white;
+  }
+
+  .cart-page .quantity-control span {
+    min-width: 24px;
+    font-weight: 700;
+    text-align: center;
+  }
+
+  .cart-page .flow-remove {
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    margin-right: -10px;
+  }
+
+  .cart-page .flow-remove span {
+    display: none;
+  }
+
+  /* An empty bag fills the screen below the 54px app bar. */
+  .cart-page:has(.empty-state) {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .cart-page .empty-state {
+    min-height: calc(100dvh - 54px - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    /* Sits slightly above the middle, where it looks centred. */
+    padding: 0 8px 12vh;
+    border: 0;
+    background: none;
+  }
+
+  .cart-page .empty-state > svg {
+    width: 112px;
+    height: 112px;
+    padding: 34px;
+    border-radius: 50%;
+    background: var(--pale);
+    stroke-width: 1.6;
+  }
+
+  .cart-page .empty-state h2 {
+    margin: 24px 0 8px;
+    font-size: 28px;
+    line-height: 1.2;
+    text-wrap: balance;
+  }
+
+  .cart-page .empty-state p {
+    max-width: 280px;
+    margin-bottom: 28px;
+    font-size: 15px;
+    text-wrap: balance;
+  }
+
+  .cart-page .empty-state .button {
+    width: 100%;
+    max-width: 320px;
+    min-height: 54px;
+    gap: 10px;
+    border-radius: 18px;
+    letter-spacing: normal;
+  }
+
+  .cart-checkout-pill {
+    position: fixed;
+    z-index: 40;
+    right: max(16px, env(safe-area-inset-right));
+    bottom: max(12px, env(safe-area-inset-bottom));
+    left: max(16px, env(safe-area-inset-left));
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    max-width: 520px;
+    min-height: 58px;
+    margin-inline: auto;
+    padding: 8px 10px 8px 20px;
+    border: 0;
+    border-radius: 20px;
+    background: var(--berry);
+    box-shadow: 0 8px 24px #6b263e40;
+    color: white;
+    font-size: 16px;
+    font-weight: 700;
+  }
+
+  .cart-checkout-pill:active {
+    background: var(--rose);
+  }
+
+  .cart-checkout-pill strong {
+    margin-left: auto;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: #ffffff26;
+    white-space: nowrap;
+  }
+
+  .cart-checkout-pill:disabled {
+    justify-content: center;
+    padding-inline: 20px;
+    background: #a98792;
+    opacity: 1;
+  }
+}
+
+/* Narrow phones: the price goes under the name, which then gets the full width. */
+@media (max-width: 374px) {
+  .cart-page .flow-cart-item {
+    grid-template-rows: auto auto 1fr;
+  }
+
+  .cart-page .flow-cart-copy {
+    grid-column: 2 / -1;
+  }
+
+  .cart-page .flow-cart-price {
+    grid-column: 2 / -1;
+    margin-top: 4px;
+  }
+}

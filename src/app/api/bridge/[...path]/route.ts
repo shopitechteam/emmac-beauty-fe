@@ -1,3 +1,4 @@
+import { forwardedClientIP, fromStorefront } from "@/lib/proxy-security";
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 const base = (process.env.API_BASE_URL || "http://localhost:4000/api/v1").replace(/\/$/, "");
@@ -11,8 +12,17 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
       { success: false, error: { code: "NOT_FOUND", message: "Route not found" } },
       { status: 404 },
     );
+  if (!["GET", "HEAD"].includes(request.method) && !fromStorefront(request))
+    return NextResponse.json(
+      {
+        success: false,
+        error: { code: "FORBIDDEN", message: "Start this request from the Emmac website." },
+      },
+      { status: 403, headers: { "Cache-Control": "no-store" } },
+    );
+  const clientIP = forwardedClientIP(request);
   const jar = await cookies();
-  const headers = new Headers();
+  const headers = new Headers(clientIP);
   if (process.env.EMMAC_API_KEY) headers.set("X-API-Key", process.env.EMMAC_API_KEY);
   if (jar.get("emmac_access")?.value)
     headers.set("Authorization", `Bearer ${jar.get("emmac_access")!.value}`);
@@ -32,11 +42,20 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          ...clientIP,
           ...(process.env.EMMAC_API_KEY ? { "X-API-Key": process.env.EMMAC_API_KEY } : {}),
         },
         body: JSON.stringify({ refreshToken: refresh }),
         cache: "no-store",
       });
+      if (renewed.status === 429)
+        return NextResponse.json(await renewed.json(), {
+          status: 429,
+          headers: {
+            "Cache-Control": "no-store",
+            "Retry-After": renewed.headers.get("Retry-After") ?? "60",
+          },
+        });
       if (renewed.ok) {
         const value = await renewed.json();
         if (value.success && value.data?.tokens) {
@@ -46,9 +65,13 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
         }
       }
     }
+    const retryAfter = upstream.headers.get("Retry-After");
     const response = new NextResponse(await upstream.text(), {
       status: upstream.status,
-      headers: { "Content-Type": upstream.headers.get("content-type") || "application/json" },
+      headers: {
+        "Content-Type": upstream.headers.get("content-type") || "application/json",
+        ...(retryAfter ? { "Retry-After": retryAfter, "Cache-Control": "no-store" } : {}),
+      },
     });
     if (renewedTokens) {
       const cookie = {

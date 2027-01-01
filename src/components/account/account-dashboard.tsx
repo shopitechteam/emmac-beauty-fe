@@ -303,7 +303,7 @@ export function AccountDashboard({
             {tab === "orders" && <OrderHistory />}
             {tab === "addresses" && <AddressBook />}
             {tab === "profile" && <ProfileSettings user={user} />}
-            {tab === "security" && <SecuritySettings onSignedOut={onSignedOut} />}
+            {tab === "security" && <SecuritySettings user={user} onSignedOut={onSignedOut} />}
           </div>
         </div>
       </div>

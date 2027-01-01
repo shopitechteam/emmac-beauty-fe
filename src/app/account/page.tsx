@@ -50,13 +50,22 @@ function AccountContent() {
     error,
     refetch,
   } = useQuery({ queryKey: ["me"], queryFn: () => getSession<AccountUser | null>(), retry: false });
-  const checkoutSignIn = !user && next === "/checkout";
+  const signInReturn = next === "/checkout" || next === "/routine" ? next : undefined;
+  const returningTo = !user ? signInReturn : undefined;
   const rootView = !section && (user || showGuestMenu);
   const appBar = (
     <MobileAppBar
       title={rootView ? "Profile" : user || isPending ? (section?.label ?? "Profile") : "Sign in"}
-      backHref={checkoutSignIn ? "/checkout" : rootView ? "/" : "/account"}
-      backLabel={checkoutSignIn ? "Back to checkout" : rootView ? "Back" : "Back to profile"}
+      backHref={returningTo ?? (rootView ? "/" : "/account")}
+      backLabel={
+        returningTo === "/routine"
+          ? "Back to Skin Guide"
+          : returningTo
+            ? "Back to checkout"
+            : rootView
+              ? "Back"
+              : "Back to profile"
+      }
       backToParent={!rootView}
     />
   );
@@ -64,7 +73,7 @@ function AccountContent() {
     setNotice("");
     client.setQueryData(["me"], account);
     client.invalidateQueries({ queryKey: ["cart"] });
-    if (next === "/checkout") router.push(next);
+    if (signInReturn) router.push(signInReturn);
     else if (requestedTab === "sign-in") router.replace("/account");
     else router.refresh();
   };

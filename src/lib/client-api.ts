@@ -3,6 +3,7 @@ export class ApiError extends Error {
   constructor(
     message: string,
     public status: number,
+    public code?: string,
   ) {
     super(message);
   }
@@ -18,7 +19,11 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
   });
   const result = (await response.json()) as ApiEnvelope<T>;
   if (!response.ok || !result.success)
-    throw new ApiError(result.success ? "Request failed" : result.error.message, response.status);
+    throw new ApiError(
+      result.success ? "Request failed" : result.error.message,
+      response.status,
+      result.success ? undefined : result.error.code,
+    );
   return result.data;
 }
 export async function sessionRequest<T>(action: string, body: object): Promise<T> {
@@ -29,13 +34,21 @@ export async function sessionRequest<T>(action: string, body: object): Promise<T
   });
   const result = (await response.json()) as ApiEnvelope<T>;
   if (!response.ok || !result.success)
-    throw new ApiError(result.success ? "Request failed" : result.error.message, response.status);
+    throw new ApiError(
+      result.success ? "Request failed" : result.error.message,
+      response.status,
+      result.success ? undefined : result.error.code,
+    );
   return result.data;
 }
 export async function getSession<T>(): Promise<T> {
   const response = await fetch("/api/session/me", { credentials: "same-origin" });
   const result = (await response.json()) as ApiEnvelope<T>;
   if (!response.ok || !result.success)
-    throw new ApiError(result.success ? "Request failed" : result.error.message, response.status);
+    throw new ApiError(
+      result.success ? "Request failed" : result.error.message,
+      response.status,
+      result.success ? undefined : result.error.code,
+    );
   return result.data;
 }

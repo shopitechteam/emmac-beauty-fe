@@ -118,6 +118,19 @@ export function ShopShell({
     [],
   );
   const layout = useRef<HTMLDivElement>(null);
+  // On phones and tablets a compact bar takes over once the toolbar has
+  // scrolled up behind the 54px app bar.
+  const toolbar = useRef<HTMLDivElement>(null);
+  const [toolbarPassed, setToolbarPassed] = useState(false);
+  useEffect(() => {
+    if (!toolbar.current) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setToolbarPassed(!entry.isIntersecting && entry.boundingClientRect.top < 54),
+      { rootMargin: "-54px 0px 0px 0px" },
+    );
+    observer.observe(toolbar.current);
+    return () => observer.disconnect();
+  }, []);
   const selected = filterOpen ? draft : applied;
   const category = facets.categories.find((item) => item.slug === selected.category);
   const appliedCategory = facets.categories.find((item) => item.slug === applied.category);
@@ -252,6 +265,43 @@ export function ShopShell({
       </div>
     ),
   };
+
+  // Shown in the toolbar and again in the sticky bar.
+  const filterAndSort = (
+    <>
+      <button type="button" className="browse-filter-toggle" onClick={openFilters}>
+        <SlidersHorizontal size={17} /> Filters {chips.length > 0 && <span>{chips.length}</span>}
+      </button>
+      <div className="shop-sort">
+        <span>Sort by</span>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              aria-label="Sort products"
+              className="flex min-h-12 min-w-42.5 items-center justify-between gap-2 rounded-lg border border-emmac-line bg-emmac-paper px-3 text-sm font-medium text-emmac-ink transition-colors hover:border-emmac-rose/50 focus-visible:outline-2 focus-visible:outline-emmac-rose"
+            >
+              {SORT_OPTIONS.find((item) => item.value === (applied.sort || "newest"))?.label ||
+                "Newest"}
+              <ChevronDown size={16} className="shrink-0 text-emmac-muted" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuRadioGroup
+              value={applied.sort || "newest"}
+              onValueChange={(value) => go({ ...applied, sort: value === "newest" ? "" : value })}
+            >
+              {SORT_OPTIONS.map((item) => (
+                <DropdownMenuRadioItem key={item.value} value={item.value}>
+                  {item.label}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    </>
+  );
 
   const content = (
     <div className="container flow-page browse-page shop-rework">
@@ -484,7 +534,7 @@ export function ShopShell({
           </div>
         </aside>
         <section className="browse-results" aria-label="Products">
-          <div className="browse-toolbar">
+          <div className="browse-toolbar" ref={toolbar}>
             <form
               className="shop-search"
               onSubmit={(event) => {
@@ -500,40 +550,7 @@ export function ShopShell({
                 aria-label="Search products or brands"
               />
             </form>
-            <button type="button" className="browse-filter-toggle" onClick={openFilters}>
-              <SlidersHorizontal size={17} /> Filters{" "}
-              {chips.length > 0 && <span>{chips.length}</span>}
-            </button>
-            <div className="shop-sort">
-              <span>Sort by</span>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    type="button"
-                    aria-label="Sort products"
-                    className="flex min-h-12 min-w-42.5 items-center justify-between gap-2 rounded-lg border border-emmac-line bg-emmac-paper px-3 text-sm font-medium text-emmac-ink transition-colors hover:border-emmac-rose/50 focus-visible:outline-2 focus-visible:outline-emmac-rose"
-                  >
-                    {SORT_OPTIONS.find((item) => item.value === (applied.sort || "newest"))
-                      ?.label || "Newest"}
-                    <ChevronDown size={16} className="shrink-0 text-emmac-muted" />
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuRadioGroup
-                    value={applied.sort || "newest"}
-                    onValueChange={(value) =>
-                      go({ ...applied, sort: value === "newest" ? "" : value })
-                    }
-                  >
-                    {SORT_OPTIONS.map((item) => (
-                      <DropdownMenuRadioItem key={item.value} value={item.value}>
-                        {item.label}
-                      </DropdownMenuRadioItem>
-                    ))}
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
+            {filterAndSort}
           </div>
           <ShopContext value={shop}>{children}</ShopContext>
         </section>
@@ -548,6 +565,14 @@ export function ShopShell({
         title={appliedCategory?.name ?? "Shop"}
         backHref={applied.category ? "/shop" : "/"}
       />
+      <div
+        className={`shop-sticky-bar ${toolbarPassed ? "is-visible" : ""}`}
+        role="group"
+        aria-label="Filter and sort"
+        inert={!toolbarPassed}
+      >
+        <div className="container">{filterAndSort}</div>
+      </div>
       {content}
     </>
   );

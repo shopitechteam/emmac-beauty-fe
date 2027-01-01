@@ -7,6 +7,7 @@ import {
   MessageSquare,
   MessageSquarePlus,
   SendHorizontal,
+  Sparkles,
   X,
 } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
@@ -17,12 +18,7 @@ import {
   type Audience,
   type Routine,
 } from "@/lib/routine-advisor";
-import {
-  retryRoutineChat,
-  selectRoutineChat,
-  sendRoutineMessage,
-  useRoutineChats,
-} from "@/lib/routine-conversations";
+import { useBrowserChatsAvailable, useRoutineChats } from "@/lib/routine-conversations";
 
 const historyDate = new Intl.DateTimeFormat("en-KE", {
   day: "numeric",
@@ -30,180 +26,252 @@ const historyDate = new Intl.DateTimeFormat("en-KE", {
   year: "numeric",
 });
 
-function opening(audience?: Audience): AdvisorReply {
-  return {
-    message:
-      "Hi, I’m the Emmac AI skin guide. Tell me what you’d like help with, or pick a topic below.",
-    suggestions: [
-      ...(audience === "him"
-        ? ["Help me with beard care"]
-        : ["Build me a simple skincare routine"]),
-      "Find products for my skin type",
-      "Build a routine on a budget",
-    ],
-    products: [],
-  };
+function starterQuestions(audience?: Audience) {
+  return [
+    audience === "him" ? "Help me with beard care" : "Build me a simple skincare routine",
+    "Find products for my skin type",
+    "Build a routine on a budget",
+  ];
 }
 
-export function RoutineChat({ audience, onClose }: { audience?: Audience; onClose?: () => void }) {
-  const { saved, pending, errors, storageAvailable } = useRoutineChats();
+export function RoutineChat({
+  audience,
+  onClose,
+  initialChat,
+}: {
+  audience?: Audience;
+  onClose?: () => void;
+  initialChat?: string | null;
+}) {
+  const [selection, setSelection] = useState(initialChat);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [draft, setDraft] = useState<{ chatId: string | null; text: string }>();
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
   const id = useId();
   const log = useRef<HTMLDivElement>(null);
+  const composer = useRef<HTMLInputElement>(null);
   const historyHeading = useRef<HTMLHeadingElement>(null);
-  const active = saved.conversations.find((chat) => chat.id === saved.activeId);
-  const entries = active?.entries;
-  const last = entries?.at(-1);
-  const typing = active ? pending.has(active.id) : false;
-  const error =
-    active && !typing && last?.from === "customer"
-      ? (errors.get(active.id) ?? "This question hasn’t been answered yet.")
-      : "";
-  const welcome = opening(active?.audience ?? audience);
-  const suggestions = last
-    ? last.from === "agent"
-      ? last.reply.suggestions
-      : []
-    : welcome.suggestions;
-  const draftText = draft?.chatId === saved.activeId ? draft.text : "";
+  const legacyAvailable = useBrowserChatsAvailable();
+  const {
+    headline,
+    chats,
+    activeId,
+    history,
+    detail,
+    latest,
+    sending,
+    send,
+    transfer,
+    session,
+    ready,
+    guest,
+  } = useRoutineChats(selection);
+  const conversation = detail.data;
+  const draftKey = activeId ?? "new";
+  const draft = drafts[draftKey] ?? "";
+  const unsaved =
+    latest?.input.text && !conversation?.turns.some(({ id }) => id === latest.input.turnId)
+      ? latest.input
+      : undefined;
+  const last = conversation?.turns.at(-1);
+  const pending = last && conversation?.pending === last.id ? last : undefined;
+  const typing = Boolean(sending);
+  const selectedTitle = conversation?.title ?? chats.find((chat) => chat.id === activeId)?.title;
+  const suggestions =
+    pending || unsaved || typing
+      ? []
+      : (last?.reply?.suggestions ?? (!activeId ? starterQuestions(audience) : []));
+  const sessionError = session.isError && !guest;
+  const historyError = !ready && (history.isError || sessionError);
+  const detailError = activeId && detail.isError && !conversation && !unsaved;
+  const failed =
+    latest?.status === "error" && (unsaved || pending?.id === latest.input.turnId)
+      ? latest.error?.message
+      : undefined;
+  const blocked = !ready || typing || Boolean(pending || unsaved || (activeId && !conversation));
 
   useEffect(() => {
-    if (historyOpen) {
-      historyHeading.current?.focus();
-      return;
-    }
+    if (historyOpen) return;
+    const target = log.current;
+    if (!target) return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    log.current?.scrollTo({
-      top: log.current.scrollHeight,
-      behavior: reduced ? "instant" : "smooth",
-    });
-  }, [entries, typing, error, historyOpen]);
+    target.scrollTo({ top: target.scrollHeight, behavior: reduced ? "instant" : "smooth" });
+  }, [conversation?.turns, typing, historyOpen, failed]);
 
-  const openConversation = (chatId: string | null) => {
-    selectRoutineChat(chatId);
-    setDraft(undefined);
+  function select(chatId: string | null) {
+    setSelection(chatId);
     setHistoryOpen(false);
-  };
+    if (!onClose) {
+      const url = new URL(window.location.href);
+      url.searchParams.set("chat", chatId ?? "new");
+      window.history.replaceState(null, "", url);
+    }
+    window.requestAnimationFrame(() => composer.current?.focus({ preventScroll: true }));
+  }
 
-  const reply = (input: string) => {
+  function toggleHistory() {
+    setHistoryOpen((open) => !open);
+    if (!historyOpen) window.requestAnimationFrame(() => historyHeading.current?.focus());
+  }
+
+  function submitQuestion(input: string) {
     const text = input.trim();
-    if (!text || typing) return;
-    sendRoutineMessage(active?.id, audience, text);
-    setDraft(undefined);
-  };
+    if (!text || blocked || (send.isPending && send.variables?.chatId === activeId)) return;
+    const create = !activeId;
+    const chatId = activeId ?? crypto.randomUUID();
+    setDrafts((previous) => ({ ...previous, [draftKey]: "" }));
+    if (create) select(chatId);
+    send.mutate({ chatId, turnId: crypto.randomUUID(), audience, text, create });
+  }
 
-  const submit = (event: FormEvent) => {
+  function retry() {
+    if (typing || !activeId) return;
+    if (pending) send.mutate({ chatId: activeId, turnId: pending.id });
+    else if (unsaved) send.mutate(unsaved);
+  }
+
+  function submit(event: FormEvent) {
     event.preventDefault();
-    reply(draftText);
-  };
+    submitQuestion(draft);
+  }
 
   return (
-    <div className="routine-chat">
+    <div className={`routine-chat ${onClose ? "is-widget" : "is-page"}`}>
       <div className="routine-chat-head">
         <LogoMark className="routine-avatar" />
         <div className="min-w-0 flex-1">
-          <strong className="truncate">Emmac skin guide</strong>
-          <span>{typing ? "Thinking…" : "AI assistant"}</span>
+          <strong className="truncate">Emmac Skin Guide</strong>
+          <span className="truncate">
+            {typing ? "Thinking…" : (selectedTitle ?? "AI skincare assistant")}
+          </span>
         </div>
         <button
           type="button"
-          onClick={() => setHistoryOpen((open) => !open)}
-          className="routine-close"
-          aria-label="Chat history"
+          onClick={toggleHistory}
+          className="routine-close routine-history-toggle"
+          aria-label={historyOpen ? "Back to chat" : "Chat history"}
           aria-expanded={historyOpen}
           aria-controls={`${id}-history`}
           title="Chat history"
         >
-          <History size={19} aria-hidden />
+          {historyOpen ? <X size={18} aria-hidden /> : <History size={18} aria-hidden />}
         </button>
         <button
           type="button"
-          onClick={() => openConversation(null)}
-          className="routine-close"
-          aria-label="New chat"
+          onClick={() => select(null)}
+          className="routine-restart"
           title="New chat"
+          aria-label="New chat"
         >
-          <MessageSquarePlus size={19} aria-hidden />
+          <MessageSquarePlus size={17} aria-hidden /> <span>New chat</span>
         </button>
         {onClose && (
-          <button type="button" onClick={onClose} className="routine-close" aria-label="Close chat">
+          <button
+            type="button"
+            onClick={onClose}
+            className="routine-close"
+            aria-label="Close skin guide"
+          >
             <X size={19} aria-hidden />
           </button>
         )}
       </div>
 
-      {!storageAvailable && (
-        <p
-          role="status"
-          className="shrink-0 border-b border-emmac-line bg-emmac-pale px-4 py-2 text-xs text-emmac-berry"
-        >
-          This browser couldn’t save your chats. They’re available until you reload.
-        </p>
-      )}
-
-      {historyOpen ? (
-        <section
+      <div className={`routine-chat-body ${historyOpen ? "is-history-open" : ""}`}>
+        <aside
           id={`${id}-history`}
+          className="routine-history"
           aria-labelledby={`${id}-history-title`}
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5"
         >
-          <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <h2
-                ref={historyHeading}
-                id={`${id}-history-title`}
-                tabIndex={-1}
-                className="font-emmac-display text-2xl text-emmac-berry"
+          <h2 ref={historyHeading} tabIndex={-1} id={`${id}-history-title`}>
+            Chat history
+          </h2>
+          {!ready && !historyError && <p role="status">Loading conversations…</p>}
+          {historyError && (
+            <div role="alert">
+              <p>Chat history couldn’t load.</p>
+              <button
+                type="button"
+                className="routine-text-action"
+                onClick={() => void (sessionError ? session.refetch() : history.refetch())}
               >
-                Chat history
-              </h2>
-              <p className="mt-1 text-xs text-emmac-muted">Saved in this browser</p>
+                Try again
+              </button>
             </div>
+          )}
+          {ready && chats.length === 0 && <p>Your conversations will appear here.</p>}
+          {chats.length > 0 && (
+            <ul className="routine-history-list">
+              {chats.map((chat) => (
+                <li key={chat.id}>
+                  <button
+                    type="button"
+                    onClick={() => select(chat.id)}
+                    aria-current={activeId === chat.id ? "true" : undefined}
+                  >
+                    <MessageSquare size={16} aria-hidden />
+                    <span className="min-w-0">
+                      <strong>{chat.title}</strong>
+                      <time dateTime={chat.updatedAt}>
+                        {historyDate.format(new Date(chat.updatedAt))}
+                      </time>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {(history.hasNextPage || history.isFetchNextPageError) && (
             <button
               type="button"
-              onClick={() => openConversation(null)}
-              className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-emmac-berry px-3 text-sm font-semibold text-white hover:bg-emmac-rose"
+              className="routine-text-action"
+              disabled={history.isFetchingNextPage}
+              onClick={() => void history.fetchNextPage()}
             >
-              <MessageSquarePlus size={16} aria-hidden /> New chat
+              {history.isFetchingNextPage ? "Loading…" : "Load older chats"}
             </button>
-          </div>
-
-          {saved.conversations.length ? (
-            <ul className="grid gap-2">
-              {[...saved.conversations]
-                .sort((a, b) => b.updatedAt - a.updatedAt)
-                .map((chat) => (
-                  <li key={chat.id}>
-                    <button
-                      type="button"
-                      onClick={() => openConversation(chat.id)}
-                      aria-current={chat.id === saved.activeId ? "true" : undefined}
-                      className="flex min-h-14 w-full items-center gap-3 rounded-xl border border-emmac-line bg-emmac-paper px-3 py-2 text-left text-emmac-ink hover:border-emmac-rose aria-[current=true]:bg-emmac-pale"
-                    >
-                      <MessageSquare size={18} className="shrink-0 text-emmac-rose" aria-hidden />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-semibold">{chat.title}</span>
-                        <time
-                          className="block text-xs text-emmac-muted"
-                          dateTime={new Date(chat.updatedAt).toISOString()}
-                        >
-                          {historyDate.format(chat.updatedAt)}
-                        </time>
-                      </span>
-                      <ArrowRight size={15} className="shrink-0 text-emmac-rose" aria-hidden />
-                    </button>
-                  </li>
-                ))}
-            </ul>
-          ) : (
-            <p className="rounded-xl border border-emmac-line bg-emmac-cream p-4 text-sm text-emmac-muted">
-              No conversations yet. Your first chat will appear here.
-            </p>
           )}
-        </section>
-      ) : (
-        <>
+          {(legacyAvailable || headline?.hasGuestChats || headline?.signedIn === false) && (
+            <div className="routine-history-footer">
+              {legacyAvailable && (
+                <button
+                  type="button"
+                  className="routine-text-action"
+                  disabled={!ready || transfer.isPending}
+                  onClick={() => transfer.mutate("browser")}
+                >
+                  {transfer.isPending && transfer.variables === "browser"
+                    ? "Importing…"
+                    : "Import chats from this browser"}
+                </button>
+              )}
+              {headline?.hasGuestChats && (
+                <button
+                  type="button"
+                  className="routine-text-action"
+                  disabled={transfer.isPending}
+                  onClick={() => transfer.mutate("guest")}
+                >
+                  {transfer.isPending && transfer.variables === "guest"
+                    ? "Moving…"
+                    : "Move guest chats to my account"}
+                </button>
+              )}
+              {transfer.isError && (
+                <p role="alert">
+                  {transfer.error.message || "Couldn’t save your chats. Try again."}
+                </p>
+              )}
+              {transfer.isSuccess && <p role="status">Chats saved.</p>}
+              {headline?.signedIn === false && (
+                <Link className="routine-text-action" href="/account?tab=sign-in&next=/routine">
+                  Sign in to sync across devices
+                </Link>
+              )}
+            </div>
+          )}
+        </aside>
+
+        <div className="routine-thread">
           <div
             ref={log}
             className="routine-log"
@@ -211,51 +279,71 @@ export function RoutineChat({ audience, onClose }: { audience?: Audience; onClos
             aria-live="polite"
             aria-label="Conversation"
           >
-            <p className="routine-bubble is-agent">{welcome.message}</p>
-            {entries?.map((entry, index) =>
-              entry.from === "customer" ? (
-                <p key={index} className="routine-bubble is-customer wrap-anywhere">
-                  {entry.text}
-                </p>
-              ) : (
-                <div key={index} className="flex min-w-0 flex-col items-start gap-2">
-                  <p className="routine-bubble is-agent whitespace-pre-wrap wrap-anywhere">
-                    {entry.reply.message}
-                  </p>
-                  {entry.reply.routine && <RoutineCard routine={entry.reply.routine} />}
-                  {entry.reply.products.length > 0 && (
-                    <ul aria-label="Suggested products" className="grid w-full gap-2">
-                      {entry.reply.products.map((product, i) => (
-                        <li key={`${product.href}-${i}`}>
-                          <Link
-                            href={product.href}
-                            className="flex items-center gap-3 rounded-xl border border-emmac-line bg-emmac-paper p-3 text-left text-sm hover:border-emmac-rose"
-                          >
-                            <span className="min-w-0 flex-1">
-                              <strong className="block wrap-anywhere text-emmac-berry">
-                                {product.name}
-                              </strong>
-                              {product.reason && (
-                                <span className="mt-1 block text-xs text-emmac-muted">
-                                  {product.reason}
-                                </span>
-                              )}
-                            </span>
-                            <span className="shrink-0 font-semibold text-emmac-ink">
-                              {product.price}
-                            </span>
-                            <ArrowRight
-                              size={16}
-                              aria-hidden="true"
-                              className="shrink-0 text-emmac-rose"
-                            />
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+            {historyError && (
+              <div className="routine-welcome" role="alert">
+                <h2>Chat history couldn’t load</h2>
+                <div className="flex flex-wrap justify-center gap-3">
+                  <button
+                    type="button"
+                    className="routine-text-action"
+                    onClick={() => void (sessionError ? session.refetch() : history.refetch())}
+                  >
+                    Try again
+                  </button>
+                  <Link href="/account?tab=sign-in&next=/routine" className="routine-text-action">
+                    Sign in
+                  </Link>
                 </div>
-              ),
+              </div>
+            )}
+            {!historyError &&
+              (!ready || (activeId && !conversation && !unsaved && !detailError)) && (
+                <div className="routine-welcome" role="status">
+                  Loading conversation…
+                </div>
+              )}
+            {detailError && (
+              <div className="routine-welcome" role="alert">
+                <h2>This conversation couldn’t open</h2>
+                <div className="flex flex-wrap justify-center gap-3">
+                  <button
+                    type="button"
+                    className="routine-text-action"
+                    onClick={() => void detail.refetch()}
+                  >
+                    Try again
+                  </button>
+                  <button
+                    type="button"
+                    className="routine-text-action routine-history-fallback"
+                    onClick={toggleHistory}
+                  >
+                    Chat history
+                  </button>
+                </div>
+              </div>
+            )}
+            {ready && !activeId && (
+              <div className="routine-welcome">
+                <span className="routine-welcome-icon">
+                  <Sparkles size={27} aria-hidden />
+                </span>
+                <h2>What can I help you with?</h2>
+                <p>Ask about skincare, beard care, or finding products that fit your routine.</p>
+              </div>
+            )}
+            {conversation?.turns.map((turn) => (
+              <div key={turn.id} className="routine-turn">
+                <p className="routine-bubble is-customer whitespace-pre-wrap wrap-anywhere">
+                  {turn.text}
+                </p>
+                {turn.reply && <ReplyContent reply={turn.reply} />}
+              </div>
+            ))}
+            {unsaved && (
+              <p className="routine-bubble is-customer whitespace-pre-wrap wrap-anywhere">
+                {unsaved.text}
+              </p>
             )}
             {typing && (
               <p
@@ -267,24 +355,25 @@ export function RoutineChat({ audience, onClose }: { audience?: Audience; onClos
                 <span />
               </p>
             )}
-            {error && active && (
+            {!typing && (pending || unsaved) && (
               <div className="routine-bubble is-agent">
-                <p role="alert">{error}</p>
-                <button
-                  type="button"
-                  className="mt-2 min-h-11 font-semibold text-emmac-rose underline"
-                  onClick={() => retryRoutineChat(active.id)}
-                >
+                <p role="status">
+                  {failed ??
+                    (pending
+                      ? "Your question is saved and waiting for an answer."
+                      : "We couldn’t confirm that your question was saved.")}
+                </p>
+                <button type="button" className="routine-text-action" onClick={retry}>
                   Try again
                 </button>
               </div>
             )}
           </div>
 
-          {suggestions.length > 0 && !typing && (
+          {suggestions.length > 0 && ready && !blocked && (
             <div className="routine-choices" aria-label="Suggested questions">
               {suggestions.map((suggestion) => (
-                <button key={suggestion} type="button" onClick={() => reply(suggestion)}>
+                <button key={suggestion} type="button" onClick={() => submitQuestion(suggestion)}>
                   {suggestion}
                 </button>
               ))}
@@ -296,18 +385,50 @@ export function RoutineChat({ audience, onClose }: { audience?: Audience; onClos
               Your question
             </label>
             <input
+              ref={composer}
               id={id}
-              value={draftText}
-              onChange={(event) => setDraft({ chatId: saved.activeId, text: event.target.value })}
-              placeholder="Ask about skincare or products…"
+              value={draft}
+              onChange={(event) => setDrafts({ ...drafts, [draftKey]: event.target.value })}
+              placeholder="Ask the Skin Guide…"
               autoComplete="off"
               maxLength={MAX_ROUTINE_QUESTION}
+              disabled={!ready}
             />
-            <button type="submit" aria-label="Send" disabled={typing || !draftText.trim()}>
+            <button type="submit" aria-label="Send question" disabled={blocked || !draft.trim()}>
               <SendHorizontal size={19} aria-hidden />
             </button>
           </form>
-        </>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ReplyContent({ reply }: { reply: AdvisorReply }) {
+  return (
+    <div className="flex min-w-0 flex-col items-start gap-2">
+      <p className="routine-bubble is-agent whitespace-pre-wrap wrap-anywhere">{reply.message}</p>
+      {reply.routine && <RoutineCard routine={reply.routine} />}
+      {reply.products.length > 0 && (
+        <ul aria-label="Suggested products" className="grid w-full gap-2">
+          {reply.products.map((product, i) => (
+            <li key={`${product.href}-${i}`}>
+              <Link
+                href={product.href}
+                className="flex items-center gap-3 rounded-xl border border-emmac-line bg-emmac-paper p-3 text-left text-sm hover:border-emmac-rose"
+              >
+                <span className="min-w-0 flex-1">
+                  <strong className="block wrap-anywhere text-emmac-berry">{product.name}</strong>
+                  {product.reason && (
+                    <span className="mt-1 block text-xs text-emmac-muted">{product.reason}</span>
+                  )}
+                </span>
+                <span className="shrink-0 font-semibold text-emmac-ink">{product.price}</span>
+                <ArrowRight size={16} aria-hidden="true" className="shrink-0 text-emmac-rose" />
+              </Link>
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );
