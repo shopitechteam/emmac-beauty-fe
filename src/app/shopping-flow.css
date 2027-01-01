@@ -1577,15 +1577,19 @@
   font-size: 13px;
   text-align: center;
 }
+:root {
+  --back-to-top-bottom: max(20px, env(safe-area-inset-bottom));
+  --back-to-top-size: 48px;
+}
 .back-to-top {
   position: fixed;
   z-index: 40;
   right: max(20px, env(safe-area-inset-right));
-  bottom: max(20px, env(safe-area-inset-bottom));
+  bottom: var(--back-to-top-bottom);
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 48px;
+  width: var(--back-to-top-size);
+  height: var(--back-to-top-size);
   border: 0;
   border-radius: 50%;
   background: var(--berry);
