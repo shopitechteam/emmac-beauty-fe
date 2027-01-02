@@ -37,7 +37,24 @@ The homepage and explanatory pages can render while the Go API is offline. Produ
 
 ## Search visibility
 
-The storefront renders catalogue and product information on the server. It includes canonical metadata, Open Graph fields, `Organization`, `WebSite`, `ItemList`, `Product`, and FAQ structured data, plus `robots.txt` and a product sitemap. Its copy answers practical Kenya-specific delivery, payment, and order questions. Private shopping pages are excluded from crawling. Review legal and operational wording before launch and replace `NEXT_PUBLIC_SITE_URL` with the real domain.
+Set `NEXT_PUBLIC_SITE_URL` to the shop's https address when building for production. Canonical URLs, the sitemap, structured data and the product feed all use it. A build with any other address (local, a Vercel preview, plain http) sends `X-Robots-Tag: noindex` on every response. For a staging site with its own https address, set `SITE_INDEXING=off`.
+
+| URL                                                                   | In search results                                 | Canonical     |
+| --------------------------------------------------------------------- | ------------------------------------------------- | ------------- |
+| `/`, `/about`, `/faq`, `/routine`                                     | Yes                                               | Itself        |
+| `/shop`, `/shop/<category>`, `/shop?brand=<brand>`                    | Yes, when it has products                         | Itself        |
+| The same with `?page=2` and up                                        | Yes; 404 past the last page                       | Itself        |
+| The same with `?sort=` or tracking parameters                         | Folded into the page above                        | The clean URL |
+| `?q=`, price, stock, sale and rating filters, brand within a category | No (`noindex, follow`)                            | None          |
+| `/products/<slug>`                                                    | Yes, also when out of stock; 404 when unpublished | Itself        |
+| `/products/<slug>?variant=<id>`                                       | Opens that option                                 | The product   |
+| Cart, checkout, account, orders, receipts                             | No                                                | None          |
+
+When the catalogue API is down, product pages, the sitemap and the feed answer with a 5xx, never a 404 or a short list, so search engines keep what they have.
+
+Ratings go into structured data only when every published review of the product is a verified purchase. Google forbids marking up reviews that are not from real customers.
+
+`/feeds/google.xml` is the product feed for Google Merchant Center, one offer per option. It leaves out demo products (pictures under `/products/seed/`), options without a picture or price, and options sold on request; the comment on its second line counts them. Supplements carry `custom_label_0` `health-review`, so they can be held back until someone has checked them against Google's health rules. The feed needs an API version with `GET /products?view=detail`.
 
 ## Checkout
 

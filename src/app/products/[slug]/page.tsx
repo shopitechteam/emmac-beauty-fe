@@ -8,7 +8,19 @@ import { JsonLd } from "@/components/json-ld";
 import { ProductExperience } from "@/components/product-experience";
 import { getPublic, getPublicResource } from "@/lib/server-api";
 import { breadcrumbJsonLd, organizationId, pageMetadata, plainText, truncate } from "@/lib/seo";
-import { absoluteUrl, categoryPath, money, siteUrl } from "@/lib/site";
+import {
+  activeVariants,
+  categoryTrail,
+  defaultVariant,
+  displayName,
+  isInternalUrl,
+  optionLabel,
+  priceSummary,
+  productImages,
+  variantDetails,
+  variantPath,
+} from "@/lib/product-facts";
+import { absoluteUrl, categoryPath } from "@/lib/site";
 import type {
   Category,
   Page,
@@ -37,11 +49,7 @@ export async function generateMetadata({
   const category = categoryTrail(await getCategories(), p.category?.id).at(-1);
   const name = displayName(p);
   const summary = plainText(p.seoDescription || p.shortDescription || p.description || "");
-  const variants = activeVariants(p);
-  const prices = variants.map((variant) => variant.price).filter((price) => price > 0);
-  const priceText = prices.length
-    ? `${new Set(prices).size > 1 ? "From " : ""}${money(Math.min(...prices))}`
-    : "";
+  const priceText = priceSummary(p);
   const description = truncate(
     summary ||
       [
@@ -53,6 +61,7 @@ export async function generateMetadata({
         .join(" "),
   );
   const image = productImages(p)[0];
+  // ?variant= opens one option of the same product, so every option shares this canonical.
   return pageMetadata({
     title: p.seoTitle?.trim() || name,
     description,
@@ -61,22 +70,44 @@ export async function generateMetadata({
   });
 }
 
-export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
+export default async function ProductPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ variant?: string }>;
+}) {
+  const [{ slug }, { variant: requested }] = await Promise.all([params, searchParams]);
   const p = await getProduct(slug);
   if (!p) notFound();
-  const [categories, relatedPage, reviews, reviewStats] = await Promise.all([
-    getCategories(),
+  const variants = activeVariants(p);
+  const initialVariant =
+    variants.find((variant) => variant.id === requested) ?? defaultVariant(variants);
+  const trail = categoryTrail(await getCategories(), p.category?.id);
+  // The product's own shelf first, then the shelf above it: many shelves hold
+  // only two or three products.
+  const wider = trail.at(-2);
+  const [relatedPage, widerPage, reviews, reviewStats] = await Promise.all([
     p.category?.id
       ? getPublic<Page<ProductCard>>(
           `products?category=${encodeURIComponent(p.category.id)}&limit=5`,
         )
       : Promise.resolve(null),
+    wider
+      ? getPublic<Page<ProductCard>>(
+          `products?categorySlug=${encodeURIComponent(wider.slug)}&limit=9`,
+        )
+      : Promise.resolve(null),
     getPublic<Page<Review>>(`reviews/product/${p.id}?limit=5`, true),
     getPublic<ReviewStats>(`reviews/product/${p.id}/stats`, true),
   ]);
-  const trail = categoryTrail(categories, p.category?.id);
-  const related = relatedPage?.items.filter((item) => item.id !== p.id).slice(0, 4) ?? [];
+  const related = [
+    ...new Map(
+      [...(relatedPage?.items ?? []), ...(widerPage?.items ?? [])].map((item) => [item.id, item]),
+    ).values(),
+  ]
+    .filter((item) => item.id !== p.id)
+    .slice(0, 4);
   const path = `/products/${p.slug}`;
   const crumbs = [
     { name: "Home", path: "/" },
@@ -109,7 +140,9 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         </ol>
       </nav>
       <ProductExperience
+        key={initialVariant?.id}
         product={safeProduct}
+        initialVariantId={initialVariant?.id ?? ""}
         backHref={trail.length > 0 ? categoryPath(trail[trail.length - 1].slug) : "/shop"}
         descriptionHtml={richDescription(p.description || "")}
         related={related}
@@ -121,62 +154,19 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   );
 }
 
-/** "CeraVe Cream" stays as is; "Pawpaw" becomes "Pawpaw by Coi". */
-function displayName(p: Product) {
-  return p.brand && !p.name.toLowerCase().includes(p.brand.toLowerCase())
-    ? `${p.name} by ${p.brand}`
-    : p.name;
-}
-
-function activeVariants(p: Product) {
-  return p.variants?.filter((variant) => variant.isActive) ?? [];
-}
-
-function productImages(p: Product) {
-  return Array.from(
-    new Set(
-      [p.heroImageUrl, ...activeVariants(p).flatMap((variant) => variant.imageUrls ?? [])].filter(
-        Boolean,
-      ),
-    ),
-  );
-}
-
-/** The category and its parents, top level first: Skincare › Moisturisers. */
-function categoryTrail(categories: Category[] | null, id?: string) {
-  const byId = new Map((categories ?? []).map((category) => [category.id, category]));
-  const trail: Category[] = [];
-  for (
-    let category = id ? byId.get(id) : undefined;
-    category && !trail.includes(category);
-    category = category.parentId ? byId.get(category.parentId) : undefined
-  ) {
-    trail.unshift(category);
-  }
-  return trail;
-}
-
 function availability(variant: Variant) {
   if (variant.stock > 0) return "https://schema.org/InStock";
   return variant.isOnRequest ? "https://schema.org/BackOrder" : "https://schema.org/OutOfStock";
 }
 
-/** schema.org properties Google understands for "variesBy"; other attributes are left out. */
-const variantProperties: Record<string, string> = {
-  size: "size",
-  volume: "size",
-  weight: "size",
-  color: "color",
-  colour: "color",
-  shade: "color",
-  material: "material",
-  pattern: "pattern",
-};
-
 /**
- * Product structured data built only from what the page shows: real prices,
- * stock and published reviews. One option → Product; several → ProductGroup
- * with one Product per option, which is how Google reads variants.
+ * Product structured data built only from what the page shows: real prices and
+ * stock. One option → Product; several → ProductGroup with one Product per
+ * option, each with the address that opens it.
+ *
+ * Ratings are only declared when every published review comes from someone who
+ * bought the product here. Google's rules forbid marking up reviews that are not
+ * from real customers, and a breach can cost the whole site its rich results.
  */
 function productJsonLd(
   p: Product,
@@ -187,9 +177,10 @@ function productJsonLd(
   const url = absoluteUrl(`/products/${p.slug}`);
   const variants = activeVariants(p).filter((variant) => variant.price > 0);
   const images = productImages(p);
+  const genuine = Boolean(stats?.totalReviews) && stats?.verifiedCount === stats?.totalReviews;
   const offer = (variant: Variant) => ({
     "@type": "Offer",
-    url,
+    url: absoluteUrl(variantPath(p, variant)),
     sku: variant.sku,
     price: variant.price,
     priceCurrency: "KES",
@@ -197,7 +188,7 @@ function productJsonLd(
     itemCondition: "https://schema.org/NewCondition",
     seller: { "@id": organizationId },
   });
-  const publishedReviews = (reviews?.items ?? []).filter(
+  const publishedReviews = (genuine ? (reviews?.items ?? []) : []).filter(
     (review) => review.status === "published" && review.user?.name && review.rating,
   );
   const shared = {
@@ -208,7 +199,7 @@ function productJsonLd(
     image: images.length ? images : undefined,
     brand: p.brand ? { "@type": "Brand", name: p.brand } : undefined,
     category: trail.map((category) => category.name).join(" > ") || undefined,
-    ...(stats?.totalReviews
+    ...(stats && genuine
       ? {
           aggregateRating: {
             "@type": "AggregateRating",
@@ -243,6 +234,7 @@ function productJsonLd(
       "@type": "Product",
       ...shared,
       sku: only?.sku,
+      gtin: only?.gtin || undefined,
       ...(only ? { offers: offer(only) } : {}),
     };
   }
@@ -253,22 +245,16 @@ function productJsonLd(
     ...shared,
     productGroupID: p.id,
     hasVariant: variants.map((variant) => {
-      const properties: Record<string, string> = {};
-      for (const attribute of variant.attributes ?? []) {
-        const property = variantProperties[attribute.name?.trim().toLowerCase() ?? ""];
-        if (property && attribute.value) {
-          properties[property] = attribute.value;
-          variesBy.add(`https://schema.org/${property}`);
-        }
+      const properties = variantDetails(variant);
+      for (const property of Object.keys(properties)) {
+        variesBy.add(`https://schema.org/${property}`);
       }
-      const label = variant.attributes
-        ?.map((attribute) => attribute.value)
-        .filter(Boolean)
-        .join(" · ");
+      const label = optionLabel(variant);
       return {
         "@type": "Product",
         name: label ? `${p.name} – ${label}` : p.name,
         sku: variant.sku,
+        gtin: variant.gtin || undefined,
         image: variant.imageUrls?.[0] || images[0],
         ...properties,
         offers: offer(variant),
@@ -306,9 +292,7 @@ function richDescription(input: string): string {
       // Links to other sites must not pass on the shop's ranking signals.
       a: (tagName, attribs) => {
         const href = attribs.href || "";
-        const internal =
-          (href.startsWith("/") && !href.startsWith("//")) || href.startsWith(`${siteUrl}/`);
-        const attributes: Record<string, string> = internal
+        const attributes: Record<string, string> = isInternalUrl(href)
           ? { href }
           : { href, rel: "nofollow noopener noreferrer", target: "_blank" };
         return { tagName, attribs: attributes };

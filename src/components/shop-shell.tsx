@@ -22,7 +22,7 @@ import {
   useTransition,
   type ReactNode,
 } from "react";
-import { shopIntro, type CatalogFilters } from "@/lib/catalog-query";
+import { shopHref, shopIntro, type CatalogFilters } from "@/lib/catalog-query";
 import { categoryPath, money } from "@/lib/site";
 import { BackToTop } from "@/components/back-to-top";
 import { MobileAppBar } from "@/components/mobile-app-bar";
@@ -145,6 +145,18 @@ export function ShopShell({
   ) {
     activeCategoryIds.add(item.id);
   }
+  // Home › Shop › Skincare › Serums, or Home › Shop › a brand. Same trail as the
+  // breadcrumb structured data in shop-listing.tsx.
+  const trail: Array<{ name: string; href: string }> = [];
+  for (
+    let item = appliedCategory;
+    item && trail.length < 5;
+    item = item.parentId ? categoryById.get(item.parentId) : undefined
+  ) {
+    trail.unshift({ name: item.name, href: categoryPath(item.slug) });
+  }
+  if (!applied.category && !applied.q && applied.brand && brandName)
+    trail.push({ name: brandName, href: shopHref({ brand: applied.brand }) });
   const chips: Array<{ key: keyof CatalogFilters; label: string }> = [
     ...(applied.q ? [{ key: "q" as const, label: `Search: ${applied.q}` }] : []),
     ...(applied.category
@@ -166,14 +178,9 @@ export function ShopShell({
     ...(applied.sale ? [{ key: "sale" as const, label: "On sale" }] : []),
   ];
 
-  /** /shop/skincare?sort=… for a category, /shop?… otherwise. */
-  function hrefFor(next: CatalogFilters) {
-    const params = new URLSearchParams();
-    for (const [key, value] of Object.entries(next))
-      if (value && key !== "category") params.set(key, value);
-    const base = next.category ? categoryPath(next.category) : "/shop";
-    return `${base}${params.size ? `?${params}` : ""}`;
-  }
+  // Category links keep the applied filters for shoppers. Those combinations are
+  // not pages worth crawling, so they are marked nofollow.
+  const railRel = shopHref({ ...applied, category: "" }) === "/shop" ? undefined : "nofollow";
   function cancelSearchTimer() {
     if (searchTimer.current) clearTimeout(searchTimer.current);
     searchTimer.current = null;
@@ -181,7 +188,8 @@ export function ShopShell({
   function go(next: CatalogFilters, replace = false) {
     cancelSearchTimer();
     setFilterOpen(false);
-    const href = hrefFor(next);
+    // A new choice starts again from page 1.
+    const href = shopHref(next);
     // Filters stay on screen while scrolling, so return to the start of the
     // results rather than the top of the page, and only when they are above.
     if (layout.current && layout.current.getBoundingClientRect().top < 0)
@@ -305,9 +313,28 @@ export function ShopShell({
 
   const content = (
     <div className="container flow-page browse-page shop-rework">
-      <Link href="/" className="flow-back">
-        <ArrowLeft size={16} /> Home
-      </Link>
+      {trail.length > 0 ? (
+        <nav aria-label="Breadcrumb" className="shop-breadcrumb-nav">
+          <ol className="breadcrumbs pdp-breadcrumbs">
+            {[{ name: "Home", href: "/" }, { name: "Shop", href: "/shop" }, ...trail].map(
+              (crumb, index, all) => (
+                <li key={crumb.href} className="flex min-w-0 items-center gap-2.25">
+                  {index > 0 && <ChevronRight size={15} aria-hidden="true" />}
+                  {index < all.length - 1 ? (
+                    <Link href={crumb.href}>{crumb.name}</Link>
+                  ) : (
+                    <span aria-current="page">{crumb.name}</span>
+                  )}
+                </li>
+              ),
+            )}
+          </ol>
+        </nav>
+      ) : (
+        <Link href="/" className="flow-back">
+          <ArrowLeft size={16} /> Home
+        </Link>
+      )}
       <header className="shop-hero">
         <div>
           <span className="eyebrow">EMMAC BEAUTY / THE COLLECTION</span>
@@ -317,7 +344,17 @@ export function ShopShell({
                 ? `Results for “${applied.q}”`
                 : brandName || "Shop skincare, makeup and beauty")}
           </h1>
-          <p>{shopIntro(applied, categoryIntros[applied.category || ""], brandName)}</p>
+          <p>
+            {shopIntro(
+              applied,
+              categoryIntros[applied.category || ""],
+              brandName,
+              appliedCategory && {
+                ...appliedCategory,
+                parentName: categoryById.get(appliedCategory.parentId ?? "")?.name,
+              },
+            )}
+          </p>
         </div>
         <div className="shop-hero-note">
           <span>Made for your routine</span>
@@ -329,7 +366,8 @@ export function ShopShell({
         <nav className="shop-category-rail" aria-label="Shop by category">
           {/* Real links, so search engines can follow them to each category page. */}
           <Link
-            href={hrefFor({ ...applied, category: "" })}
+            href={shopHref({ ...applied, category: "" })}
+            rel={railRel}
             className={!applied.category ? "selected" : ""}
             aria-current={!applied.category ? "page" : undefined}
             onNavigate={(event) => {
@@ -342,7 +380,8 @@ export function ShopShell({
           {rootCategories.map((item) => (
             <Link
               key={item.id}
-              href={hrefFor({ ...applied, category: item.slug })}
+              href={shopHref({ ...applied, category: item.slug })}
+              rel={railRel}
               className={activeCategoryIds.has(item.id) ? "selected" : ""}
               aria-current={applied.category === item.slug ? "page" : undefined}
               onNavigate={(event) => {

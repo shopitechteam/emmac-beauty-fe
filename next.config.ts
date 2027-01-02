@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { siteIsIndexable } from "./src/lib/indexing";
 
 // Product and category pictures come from the media CDN. Listing the host lets
 // next/image resize them and serve WebP instead of the full-size originals.
@@ -27,10 +28,24 @@ const htmlLimitedBots = new RegExp(
   "i",
 );
 
+// Local, preview and staging builds tell search engines to stay away. A header,
+// not robots.txt: a blocked page can still be listed by its bare address.
+const indexable = siteIsIndexable();
+if (!indexable && process.env.NODE_ENV === "production") {
+  console.warn(
+    "This build asks search engines not to index it. For the live shop, set NEXT_PUBLIC_SITE_URL to its https address.",
+  );
+}
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   htmlLimitedBots,
+  async headers() {
+    return indexable
+      ? []
+      : [{ source: "/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex" }] }];
+  },
   images: {
     remotePatterns: mediaHosts.map((hostname) => ({ protocol: "https" as const, hostname })),
     // Optimised images are cached for a day; product photos rarely change at the same URL.

@@ -22,6 +22,7 @@ import {
 import { useRef, useState } from "react";
 import { apiRequest } from "@/lib/client-api";
 import { cartQuantity } from "@/lib/cart";
+import { shopHref } from "@/lib/catalog-query";
 import { canOptimizeImage, money } from "@/lib/site";
 import { flyToBag } from "@/lib/fly-to-bag";
 import type {
@@ -57,6 +58,7 @@ function variantLabel(variant: Variant) {
 
 export function ProductExperience({
   product,
+  initialVariantId,
   backHref,
   descriptionHtml,
   related,
@@ -64,6 +66,8 @@ export function ProductExperience({
   reviewStats,
 }: {
   product: Product;
+  /** The option the page opens on: the one in ?variant=, or the cheapest in stock. */
+  initialVariantId: string;
   backHref: string;
   descriptionHtml: string;
   related: ProductCard[];
@@ -73,13 +77,7 @@ export function ProductExperience({
   const router = useRouter();
   const client = useQueryClient();
   const variants = product.variants?.filter((variant) => variant.isActive) ?? [];
-  const [selectedId, setSelectedId] = useState(
-    [...variants]
-      .filter((variant) => variant.isOnRequest || variant.stock > 0)
-      .sort((a, b) => a.price - b.price)[0]?.id ??
-      variants[0]?.id ??
-      "",
-  );
+  const [selectedId, setSelectedId] = useState(initialVariantId);
   const [quantity, setQuantity] = useState(1);
   const [currentImage, setCurrentImage] = useState(0);
   const [shareFeedback, setShareFeedback] = useState("");
@@ -181,6 +179,10 @@ export function ProductExperience({
     setSelectedId(id);
     setCurrentImage(0);
     setQuantity(1);
+    // Keep the address on the chosen option, so sharing or reloading opens it again.
+    const url = new URL(window.location.href);
+    url.searchParams.set("variant", id);
+    window.history.replaceState(null, "", url);
   };
   const moveImage = (direction: number) =>
     setCurrentImage((index) => (index + direction + slides.length) % slides.length);
@@ -294,7 +296,13 @@ export function ProductExperience({
         </div>
 
         <div className="pdp-info">
-          <span className="eyebrow">{product.brand}</span>
+          {product.brandSlug ? (
+            <Link href={shopHref({ brand: product.brandSlug })} className="eyebrow hover:underline">
+              {product.brand}
+            </Link>
+          ) : (
+            <span className="eyebrow">{product.brand}</span>
+          )}
           <h1>{product.name}</h1>
           <a href="#reviews" className="pdp-rating-link">
             {(reviewStats?.totalReviews || 0) > 0 ? (

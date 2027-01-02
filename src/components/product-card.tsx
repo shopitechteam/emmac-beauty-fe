@@ -8,9 +8,12 @@ import { cn } from "@/lib/utils";
 export function ProductCard({
   product,
   className,
+  eager = false,
 }: {
   product: ProductCardType;
   className?: string;
+  /** For cards in the first view, whose picture should not wait for lazy loading. */
+  eager?: boolean;
 }) {
   const sale = Boolean(product.isOnSale || (product.discountPercent || 0) > 0);
   const status =
@@ -46,6 +49,8 @@ export function ProductCard({
             src={product.imageUrl}
             alt={product.brand ? `${product.name} by ${product.brand}` : product.name}
             fill
+            loading={eager ? "eager" : undefined}
+            fetchPriority={eager ? "high" : undefined}
             unoptimized={!canOptimizeImage(product.imageUrl)}
             className="object-contain p-2 transition-transform duration-300 group-hover:scale-[1.04]"
             sizes="(max-width: 600px) 47vw, (max-width: 1100px) 30vw, 22vw"

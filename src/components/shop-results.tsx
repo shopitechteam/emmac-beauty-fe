@@ -1,10 +1,11 @@
 "use client";
 
 import { useInfiniteQuery } from "@tanstack/react-query";
+import Link from "next/link";
 import { useEffect, useRef, type ReactNode } from "react";
 import { ProductCard } from "@/components/product-card";
 import { useShop } from "@/components/shop-shell";
-import { productQuery, type CatalogFilters } from "@/lib/catalog-query";
+import { pageNumber, productQuery, shopHref, type CatalogFilters } from "@/lib/catalog-query";
 import { apiRequest } from "@/lib/client-api";
 import type { Page, ProductCard as Product } from "@/lib/types";
 
@@ -51,14 +52,74 @@ export function ShopResultsSkeleton() {
   );
 }
 
+/** 1 … 4 5 6 … 15 */
+function pageWindow(current: number, last: number) {
+  const pages = [1, current - 1, current, current + 1, last];
+  return [...new Set(pages.filter((page) => page >= 1 && page <= last))].sort((a, b) => a - b);
+}
+
+/**
+ * Numbered links under the products. Shoppers normally just keep scrolling;
+ * these are for anyone without JavaScript, and for search engines, which follow
+ * links but do not scroll or press buttons.
+ */
+function PageLinks({
+  filters,
+  page,
+  last,
+  crawl,
+}: {
+  filters: CatalogFilters;
+  page: number;
+  last: number;
+  crawl: boolean;
+}) {
+  if (last <= 1) return null;
+  const rel = crawl ? undefined : "nofollow";
+  const pages = pageWindow(page, last);
+  return (
+    <nav className="shop-pages" aria-label="Pages of products">
+      {page > 1 && (
+        <Link href={shopHref(filters, page - 1)} rel={rel} prefetch={false}>
+          Previous
+        </Link>
+      )}
+      {pages.map((number, index) => (
+        <span key={number}>
+          {index > 0 && number - pages[index - 1] > 1 && <i aria-hidden="true">…</i>}
+          <Link
+            href={shopHref(filters, number)}
+            rel={rel}
+            prefetch={false}
+            aria-label={`Page ${number}`}
+            aria-current={number === page ? "page" : undefined}
+          >
+            {number}
+          </Link>
+        </span>
+      ))}
+      {page < last && (
+        <Link href={shopHref(filters, page + 1)} rel={rel} prefetch={false}>
+          Next
+        </Link>
+      )}
+    </nav>
+  );
+}
+
 /** The products for one set of filters, with infinite scroll. */
 export function ShopResults({
   initial,
   filters,
+  crawlPages = false,
 }: {
   initial: Page<Product> | null;
   filters: CatalogFilters;
+  /** Whether search engines should follow the page links (not for filter combinations). */
+  crawlPages?: boolean;
 }) {
+  // ?page=3 opens there, and scrolling continues from it.
+  const firstPage = pageNumber(filters.page);
   const { isNavigating, clearAll } = useShop();
   const key = ["products", productQuery(filters)];
   const {
@@ -72,11 +133,11 @@ export function ShopResults({
     isFetchNextPageError,
   } = useInfiniteQuery({
     queryKey: key,
-    initialPageParam: 1,
+    initialPageParam: firstPage,
     queryFn: ({ pageParam }) =>
       apiRequest<Page<Product>>(`products?${productQuery(filters, pageParam)}`),
     getNextPageParam: (last) => (last.meta.hasNextPage ? last.meta.page + 1 : undefined),
-    initialData: initial ? { pages: [initial], pageParams: [1] } : undefined,
+    initialData: initial ? { pages: [initial], pageParams: [firstPage] } : undefined,
     retry: 1,
   });
   const loadMore = useRef<HTMLDivElement>(null);
@@ -106,8 +167,9 @@ export function ShopResults({
       {items.length ? (
         <>
           <div className={gridClass}>
-            {items.map((product) => (
-              <ProductCard key={product.id} product={product} />
+            {items.map((product, index) => (
+              // The first row is on screen at once on a phone: do not lazy-load it.
+              <ProductCard key={product.id} product={product} eager={index < 2} />
             ))}
           </div>
           {hasNextPage ? (
@@ -129,10 +191,17 @@ export function ShopResults({
               </div>
             )
           ) : (
+            firstPage === 1 &&
             (data?.pages.length ?? 0) > 1 && (
               <p className="shop-end">You’ve seen all {total} finds.</p>
             )
           )}
+          <PageLinks
+            filters={filters}
+            page={firstPage}
+            last={data?.pages[0]?.meta.pages ?? 1}
+            crawl={crawlPages}
+          />
         </>
       ) : (
         <div className="empty-state">

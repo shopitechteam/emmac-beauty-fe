@@ -117,7 +117,7 @@ export function organizationJsonLd() {
     name: siteLegalName,
     alternateName: siteName,
     url: siteUrl,
-    logo: { "@type": "ImageObject", url: absoluteUrl("/icon.svg"), width: 64, height: 64 },
+    logo: { "@type": "ImageObject", url: absoluteUrl("/images/logo.png"), width: 512, height: 512 },
     image: absoluteUrl(defaultOgImage.url),
     description: siteDescription,
     address: {

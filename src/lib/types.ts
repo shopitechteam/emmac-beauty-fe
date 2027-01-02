@@ -21,6 +21,8 @@ export type ProductCard = {
   reviewCount?: number;
   isOnSale?: boolean;
   discountPercent?: number;
+  /** Last change to the product, for the sitemap. Missing from older API versions. */
+  updatedAt?: string;
 };
 export type Variant = {
   id: string;
@@ -31,6 +33,8 @@ export type Variant = {
   stockState?: StockState;
   isActive: boolean;
   isOnRequest: boolean;
+  /** The manufacturer's barcode, when staff scanned a real one. Never a shop-made code. */
+  gtin?: string;
   imageUrls: string[];
   /** The same pictures with the alt text staff wrote for them. */
   images?: Array<{ url: string; alt?: string }>;
@@ -49,7 +53,6 @@ export type Product = ProductCard & {
   seoDescription?: string;
   tags?: string[];
   publishedAt?: string;
-  updatedAt?: string;
 };
 export type Category = {
   id: string;

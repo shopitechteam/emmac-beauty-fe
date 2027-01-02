@@ -1,34 +1,30 @@
 import type { MetadataRoute } from "next";
-import { getPublic } from "@/lib/server-api";
+import { connection } from "next/server";
+import { getAllProducts } from "@/lib/catalog";
+import { getPublicResource } from "@/lib/server-api";
 import { absoluteUrl, categoryPath } from "@/lib/site";
-import type { CatalogFacets, Category, Page, ProductCard } from "@/lib/types";
+import type { CatalogFacets, Category } from "@/lib/types";
 
-// Rebuilt at most once an hour; new products appear without a deploy.
-export const revalidate = 3600;
-
-type ListedProduct = ProductCard & { updatedAt?: string; publishedAt?: string };
-
-const MAX_PAGES = 50; // 5,000 products; split into several sitemaps before outgrowing this.
+// Google accepts 50,000 URLs in one sitemap. Split this one before the shop gets there.
+const MAX_URLS = 50_000;
 
 /**
  * Every indexable URL: the static pages, each category and brand landing page
  * that has products, and every product. lastModified is only set when the API
- * gives a real date; a "now" on every entry teaches Google to ignore it.
+ * gives the date of the last change; a "now" on every entry teaches Google to
+ * ignore it.
+ *
+ * Built per request from API answers cached for a minute. If the catalogue
+ * cannot be read it fails (500) and search engines keep the last copy they
+ * have, where a sitemap without products would tell them the shop is empty.
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [first, facets, categories] = await Promise.all([
-    getPublic<Page<ListedProduct>>("products?limit=100&page=1"),
-    getPublic<CatalogFacets>("products/facets"),
-    getPublic<Category[]>("categories"),
+  await connection();
+  const [products, facets, categories] = await Promise.all([
+    getAllProducts(),
+    getPublicResource<CatalogFacets>("products/facets"),
+    getPublicResource<Category[]>("categories"),
   ]);
-  const more = first
-    ? await Promise.all(
-        Array.from({ length: Math.min(first.meta.pages, MAX_PAGES) - 1 }, (_, index) =>
-          getPublic<Page<ListedProduct>>(`products?limit=100&page=${index + 2}`),
-        ),
-      )
-    : [];
-  const products = [first, ...more].flatMap((page) => page?.items ?? []);
   const categoryDetails = new Map((categories ?? []).map((category) => [category.slug, category]));
 
   const pages: MetadataRoute.Sitemap = [
@@ -61,15 +57,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }));
 
   const productPages: MetadataRoute.Sitemap = products.map((product) => {
-    const lastModified = product.updatedAt || product.publishedAt;
     return {
       url: absoluteUrl(`/products/${product.slug}`),
-      ...(lastModified ? { lastModified } : {}),
+      ...(product.updatedAt ? { lastModified: product.updatedAt } : {}),
       changeFrequency: "weekly" as const,
       priority: 0.7,
       ...(product.imageUrl ? { images: [product.imageUrl] } : {}),
     };
   });
 
-  return [...pages, ...categoryPages, ...brandPages, ...productPages];
+  const all = [...pages, ...categoryPages, ...brandPages, ...productPages];
+  if (all.length > MAX_URLS) console.error(`Sitemap has ${all.length} URLs: split it.`);
+  return all.slice(0, MAX_URLS);
 }
