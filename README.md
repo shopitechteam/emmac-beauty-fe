@@ -66,9 +66,13 @@ The Go API's local Daraja credentials are production credentials. Setting its `M
 
 Set `GOOGLE_PLACES_API_KEY` to a Google Cloud key with **Places API (New)** enabled. The server route `/api/places` uses it to suggest Kenyan addresses to signed-in customers at checkout and in the address book, and fills in the town and county of the one they choose. The key stays on the server. If you restrict it, restrict it by server IP address, not by website. Without the key, customers type the address themselves.
 
-## AI skin guide
+## Notifications
 
-The Routine tab and desktop chat use the shared server route `/api/routine`. Set
+`NotificationsLive` in the root layout opens `/api/notifications/stream` while a signed-in customer's tab is visible. It shows each new notification, updates the Profile badge and refreshes open order pages. Sold-out options on a product page offer "Notify me when back". Customers manage all of it at `/account?tab=notifications`. Email and SMS are set up in the API; see its README.
+
+## AI Beauty Advisor
+
+The Advisor tab (`/routine`) and desktop chat use the shared server route `/api/routine`. Set
 `AI_PROVIDER` to `gemini`, `openai`, or `auto` in the storefront's server
 environment. Set `GEMINI_API_KEY` or `OPENAI_API_KEY` for the provider you use.
 The text model can be overridden with `GEMINI_TEXT_MODEL` or `OPENAI_TEXT_MODEL`,
@@ -79,6 +83,43 @@ storefront after changing these settings.
 
 The chat sends recent messages to the configured model to answer follow-up
 questions. Product links and displayed prices come from the Emmac catalogue.
+
+### Photos
+
+Shoppers can add a photo of their skin, hair or nails. The browser shrinks it to
+a JPEG, which also removes location details. The API stores it in the private R2
+bucket set by its `R2_PRIVATE_BUCKET` and returns it only to the chat's owner,
+who can delete it. Closing an account deletes its chats and photos.
+
+The server sends the AI each photo once, with its own question, at medium
+detail. Later questions rely on the description in the reply. The catalogue goes
+as short numbered lines. Both keep tokens down. Use a paid Gemini project: on
+the free tier Google may use what is sent to improve its products.
+
+### Cost
+
+- Gemini runs with `thinkingLevel: "minimal"`. Thinking is billed as output, and
+  `medium` cost about three times as much per answer.
+- So safety is not left to the model. `advisor.ts` only offers plain products in
+  pregnancy, breastfeeding or for children, and removes all products when a
+  question needs a doctor.
+- 40 catalogue lines and the last 9 messages are sent with each question.
+- The same short first question is answered from memory for an hour.
+- The API allows each account or address 10 answers a minute and 100 a day.
+- The server logs `Advisor tokens` for every answer, so use is easy to check.
+
+## Loading states
+
+Wrap the real component in `<Skeleton loading label="…">` and give it sample data
+from `src/lib/samples.ts` while the request is pending. Its text turns into soft bars and
+its pictures are hidden, so the placeholder has the same shape as the page and
+nothing moves when the data arrives. Do not add "Loading…" text or hand-drawn
+grey boxes.
+
+```tsx
+const { data: loaded, isPending } = useOrders();
+const orders = loaded?.items ?? (isPending ? sampleOrders(3) : []);
+```
 
 ## Formatting on save
 
