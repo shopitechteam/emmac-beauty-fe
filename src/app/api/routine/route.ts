@@ -1,15 +1,34 @@
 import { createRateLimit } from "@/lib/rate-limit";
 import { routineContext, type AdvisorReply, type RoutineConversation } from "@/lib/routine-advisor";
 import type { ApiEnvelope } from "@/lib/types";
-import { parseRoutineReply, routineCatalog, routineInput, routineInstructions } from "./advisor";
+import {
+  parseRoutineReply,
+  photoInstructions,
+  routineCatalog,
+  routineInput,
+  routineInstructions,
+} from "./advisor";
 import { completeRoutine, ProviderError, routineProvider } from "./providers";
 import { fromStorefront, privateHeaders, readBody, routineStorage } from "./storage";
 
-export const maxDuration = 50;
+export const maxDuration = 60;
 
 const chatID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 const turnID = /^[a-z0-9-]{1,40}$/;
+/** Replies to short first questions, by audience and question. Kept in memory only. */
+const sharedReplies = new Map<string, { reply: AdvisorReply; until: number }>();
 const allowRequest = createRateLimit({ total: 120, perVisitor: 18 });
+const allowPhoto = createRateLimit({ total: 40, perVisitor: 6 });
+
+/**
+ * Reads the shopper's stored photo to pass on with the question. Sending the
+ * AI a link instead would cost the same tokens, and would need a public address.
+ */
+async function loadPhoto(storage: Awaited<ReturnType<typeof routineStorage>>, path: string) {
+  const response = await storage(path);
+  if (!response.ok) throw new Error("Could not load the photo");
+  return Buffer.from(await response.arrayBuffer()).toString("base64");
+}
 
 function errorResponse(message: string, status: number, retryAfter?: string | null) {
   return Response.json(
@@ -53,7 +72,7 @@ export async function POST(request: Request) {
     if (saved.status === 404) return errorResponse("This conversation could not be found.", 404);
     if (saved.status === 429)
       return errorResponse(
-        "The skin guide is busy. Please wait and try again.",
+        "The Beauty Advisor is busy. Please wait and try again.",
         429,
         saved.headers.get("Retry-After"),
       );
@@ -67,24 +86,43 @@ export async function POST(request: Request) {
     if (!turn || chat.pending !== turn.id)
       return errorResponse("Reopen the conversation to continue.", 409);
 
-    if (!allowRequest(request))
-      return errorResponse("The skin guide is busy. Please wait a minute and try again.", 429);
+    if (!allowRequest(request) || (turn.photo && !allowPhoto(request)))
+      return errorResponse("The Beauty Advisor is busy. Please wait a minute and try again.", 429);
+    // Many shoppers tap the same ready-made question: answer it once an hour.
+    const shared =
+      chat.turns.length === 1 && !turn.photo && turn.text.length <= 60
+        ? `${chat.audience ?? ""}|${turn.text.trim().toLowerCase()}`
+        : undefined;
+    const known = shared && sharedReplies.get(shared);
+    const fresh = known && known.until > Date.now() ? known.reply : undefined;
+
     const provider = routineProvider();
     if (!provider)
       return errorResponse(
-        "The AI skin guide is temporarily unavailable. Please try again later.",
+        "The Beauty Advisor is temporarily unavailable. Please try again later.",
         503,
       );
-
-    const messages = routineContext(chat.turns);
-    const catalogue = await routineCatalog(messages, AbortSignal.timeout(4500));
-    const text = await completeRoutine(
-      provider,
-      routineInstructions,
-      routineInput(chat.audience, messages, catalogue),
-      AbortSignal.timeout(25_000),
-    );
-    const reply = parseRoutineReply(text, catalogue);
+    const ask = async () => {
+      const messages = routineContext(chat.turns);
+      const [catalogue, photo] = await Promise.all([
+        routineCatalog(messages, AbortSignal.timeout(4500)),
+        turn.photo ? loadPhoto(storage, `${conversationPath}/turns/${turn.id}/photo`) : undefined,
+      ]);
+      const text = await completeRoutine(
+        provider,
+        photo ? routineInstructions + photoInstructions : routineInstructions,
+        routineInput(chat.audience, messages, catalogue),
+        AbortSignal.timeout(photo ? 35_000 : 25_000),
+        photo,
+      );
+      const reply = parseRoutineReply(text, catalogue);
+      if (shared) {
+        if (sharedReplies.size >= 200) sharedReplies.clear();
+        sharedReplies.set(shared, { reply, until: Date.now() + 60 * 60_000 });
+      }
+      return reply;
+    };
+    const reply = fresh ?? (await ask());
     const stored = await storage(
       `${conversationPath}/turns/${turn.id}`,
       "PATCH",

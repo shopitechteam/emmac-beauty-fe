@@ -72,12 +72,15 @@ export default async function ReceiptPage({ params }: { params: Promise<{ token:
           <span className={paid ? "text-emmac-rose" : "text-emmac-muted"}>
             {paid ? <CheckCircle2 size={34} /> : <XCircle size={34} />}
           </span>
-          <p className="text-xs font-bold tracking-[0.16em] text-emmac-rose uppercase">Emmac Beauty</p>
+          <p className="text-xs font-bold tracking-[0.16em] text-emmac-rose uppercase">
+            Emmac Beauty
+          </p>
           <h1 className="font-emmac-display text-3xl leading-tight text-emmac-berry">
             {paid ? "Thank you for shopping with us" : "This sale was not completed"}
           </h1>
           <p className="text-sm text-emmac-muted">
-            {receipt.customerName ? `${receipt.customerName}, here` : "Here"} is your receipt from the shop.
+            {receipt.customerName ? `${receipt.customerName}, here` : "Here"} is your receipt from
+            the shop.
           </p>
         </header>
 
@@ -123,7 +126,9 @@ export default async function ReceiptPage({ params }: { params: Promise<{ token:
           )}
           <div className="flex items-baseline justify-between">
             <dt className="font-semibold">Total</dt>
-            <dd className="font-emmac-display text-2xl text-emmac-berry">{money(receipt.totals.total)}</dd>
+            <dd className="font-emmac-display text-2xl text-emmac-berry">
+              {money(receipt.totals.total)}
+            </dd>
           </div>
           <div className="flex justify-between text-emmac-muted">
             <dt>Paid by</dt>
@@ -146,7 +151,9 @@ export default async function ReceiptPage({ params }: { params: Promise<{ token:
               <dd>{money(refunded)}</dd>
             </div>
           )}
-          <p className="text-xs text-emmac-muted">Prices include VAT of {money(receipt.totals.vatIncluded)}.</p>
+          <p className="text-xs text-emmac-muted">
+            Prices include VAT of {money(receipt.totals.vatIncluded)}.
+          </p>
         </dl>
 
         <footer className="mt-6 flex flex-col items-center gap-3 border-t border-emmac-line pt-5 text-center text-sm text-emmac-muted">

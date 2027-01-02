@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 const suggestions = [
   { href: "/shop/skincare", label: "Skincare" },
   { href: "/shop/makeup", label: "Makeup" },
-  { href: "/routine", label: "Find your routine" },
+  { href: "/routine", label: "Ask the Beauty Advisor" },
   { href: "/faq", label: "Delivery and payment questions" },
 ];
 

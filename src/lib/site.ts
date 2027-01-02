@@ -30,6 +30,10 @@ export const business = {
   sameAs: [] as string[],
 };
 
+/** The PDF of a customer's own order. The proxy answers with a file, so use a plain link. */
+export const receiptHref = (reference: string) =>
+  `/api/bridge/orders/${encodeURIComponent(reference)}/receipt`;
+
 /** The landing page of one category: /shop/skincare. Subcategories are flat too: /shop/face-oils. */
 export const categoryPath = (slug: string) => `/shop/${encodeURIComponent(slug)}`;
 

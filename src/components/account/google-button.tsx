@@ -2,6 +2,7 @@
 
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { ApiEnvelope } from "@/lib/types";
+import { Skeleton } from "@/components/ui/skeleton";
 
 type CredentialHandler = (response: { credential?: string }) => void;
 type GoogleIdentity = {
@@ -150,12 +151,11 @@ export function GoogleButton({
     <div className="w-full max-w-100">
       <div ref={target} inert={disabled} className={disabled ? "opacity-55" : undefined} />
       {!ready && !error && (
-        <p
-          className="grid min-h-10 place-items-center rounded-full border border-emmac-line text-sm text-emmac-muted"
-          role="status"
-        >
-          Loading Google sign-in…
-        </p>
+        <Skeleton label="Loading Google sign-in">
+          <p className="grid min-h-10 place-items-center rounded-full border border-emmac-line text-sm">
+            Continue with Google
+          </p>
+        </Skeleton>
       )}
       {error && (
         <div

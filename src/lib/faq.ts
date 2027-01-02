@@ -117,8 +117,8 @@ export function buildFaq(delivery: DeliveryInfo | null): FaqSection[] {
         },
         {
           q: "How do I choose the right skincare routine?",
-          a: "Use the Emmac skin guide. Answer a few quick questions about your skin and, in under a minute, it suggests a routine and the products to go with it.",
-          link: { href: "/routine", label: "Start the skin guide" },
+          a: "Ask the Emmac Beauty Advisor. Tell it about your skin and budget and, in under a minute, it suggests a routine and the products to go with it.",
+          link: { href: "/routine", label: "Ask the Beauty Advisor" },
         },
       ],
     },

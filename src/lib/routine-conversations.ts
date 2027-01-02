@@ -43,6 +43,8 @@ type Send = {
   audience?: Audience;
   text?: string;
   create?: boolean;
+  /** A JPEG data URL to store with the question. */
+  photo?: string;
 };
 
 class SendError extends Error {
@@ -100,13 +102,13 @@ export function useRoutineChats(selection?: string | null) {
   const send = useMutation({
     mutationKey: sendKey,
     mutationFn: async (input: Send) => {
-      const { chatId, turnId, text, create, audience } = input;
+      const { chatId, turnId, text, create, audience, photo } = input;
       if (text !== undefined) {
         try {
           const chat = await storageRequest<RoutineConversation>(
             `/${chatId}/turns/${turnId}`,
             "PUT",
-            { text, create, audience },
+            { text, create, audience, photo: photo?.split(",")[1] },
           );
           await client.cancelQueries({ queryKey: chatKey(chatId) });
           client.setQueryData(chatKey(chatId), chat);
@@ -125,7 +127,7 @@ export function useRoutineChats(selection?: string | null) {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ chatId, turnId }),
-          signal: AbortSignal.timeout(55_000),
+          signal: AbortSignal.timeout(65_000),
         });
         const result = (await response.json()) as AdvisorReply & { error?: string };
         if (!response.ok) throw new Error(result.error);
@@ -156,6 +158,12 @@ export function useRoutineChats(selection?: string | null) {
     },
   });
 
+  const removePhoto = useMutation({
+    mutationFn: ({ chatId, turnId }: { chatId: string; turnId: string }) =>
+      storageRequest(`/${chatId}/turns/${turnId}/photo`, "DELETE"),
+    onSettled: (_, __, { chatId }) => client.invalidateQueries({ queryKey: chatKey(chatId) }),
+  });
+
   const transfer = useMutation({
     mutationFn: async (kind: "guest" | "browser") => {
       if (kind === "guest") await storageRequest("/claim", "POST");
@@ -173,6 +181,7 @@ export function useRoutineChats(selection?: string | null) {
     latest,
     sending,
     send,
+    removePhoto,
     transfer,
     session,
     ready: Boolean(identity && recent),

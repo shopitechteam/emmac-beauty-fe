@@ -101,7 +101,7 @@ export function AccountAuth({
             </h1>
             <p className="mt-3 text-sm leading-6 text-emmac-muted">
               {link
-                ? "Confirm your Emmac password once to keep your orders, addresses, and Skin Guide chats together."
+                ? "Confirm your Emmac password once to keep your orders, addresses, and Beauty Advisor chats together."
                 : register
                   ? "Save your details and find your orders in one place."
                   : "Sign in to your Emmac Beauty account."}

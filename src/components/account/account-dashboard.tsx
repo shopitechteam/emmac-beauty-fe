@@ -2,167 +2,25 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import {
-  ArrowRight,
-  LayoutDashboard,
-  LogOut,
-  MapPin,
-  Package,
-  ShoppingBag,
-  UserRound,
-} from "lucide-react";
-import { apiRequest } from "@/lib/client-api";
-import { money } from "@/lib/site";
-import type { AccountUser, OrderSummary, Page } from "@/lib/types";
+import { ArrowRight, LayoutDashboard, LogOut, MapPin, Package, UserRound } from "lucide-react";
+import { useUnreadCount } from "@/lib/notifications";
+import type { AccountUser } from "@/lib/types";
 import { AddressBook } from "./address-book";
-import { AccountMenu, accountHref, accountSections, type AccountTab } from "./account-menu";
+import {
+  AccountMenu,
+  UnreadBadge,
+  accountHref,
+  accountSections,
+  type AccountTab,
+} from "./account-menu";
 import { ProfileSettings, SecuritySettings } from "./account-settings";
+import { Notifications } from "./notifications";
+import { OrderHistory } from "./order-history";
 
 const tabs = [
   { id: "overview" as const, label: "Overview", icon: LayoutDashboard },
   ...accountSections,
 ];
-const dateFormat = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  timeZone: "Africa/Nairobi",
-});
-function statusLabel(status: string) {
-  return status.replaceAll("_", " ").replace(/^./, (letter) => letter.toUpperCase());
-}
-
-/** Flags an M-Pesa payment the buyer should know about; settled ones need no badge. */
-function PaymentBadge({ order }: { order: OrderSummary }) {
-  if (order.paymentMethod !== "mpesa") return null;
-  const badge = {
-    pending: { label: "Awaiting payment", className: "bg-emmac-pale text-emmac-rose" },
-    failed: { label: "Payment not completed", className: "bg-red-50 text-red-800" },
-    needs_review: { label: "Checking payment", className: "bg-amber-50 text-amber-800" },
-  }[order.paymentStatus];
-  if (!badge) return null;
-  return (
-    <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${badge.className}`}>
-      {badge.label}
-    </span>
-  );
-}
-
-function OrderHistory({ compact = false }: { compact?: boolean }) {
-  const [page, setPage] = useState(1);
-  const { data, isPending, isError, refetch } = useQuery({
-    queryKey: ["my-orders", page, compact],
-    queryFn: () => apiRequest<Page<OrderSummary>>(`orders?page=${page}&limit=${compact ? 3 : 10}`),
-  });
-  return (
-    <section
-      className="rounded-2xl border border-emmac-line bg-emmac-paper p-5 sm:p-7"
-      aria-labelledby={compact ? "recent-orders-heading" : "orders-heading"}
-    >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-emmac-rose">
-            Your beauty journey
-          </p>
-          <h2
-            id={compact ? "recent-orders-heading" : "orders-heading"}
-            className="mt-1 font-emmac-display text-2xl text-emmac-berry sm:text-3xl"
-          >
-            {compact ? "Recent orders" : "My orders"}
-          </h2>
-          <p className="mt-1.5 text-sm text-emmac-muted">Track the status of every Emmac order.</p>
-        </div>
-        {compact && (
-          <Link
-            href={accountHref("orders")}
-            className="text-sm font-semibold text-emmac-rose underline underline-offset-4"
-          >
-            See all orders
-          </Link>
-        )}
-      </div>
-      {isPending ? (
-        <p className="mt-6 text-sm text-emmac-muted">Loading orders...</p>
-      ) : isError ? (
-        <p role="alert" className="mt-6 rounded-lg bg-red-50 p-4 text-sm text-red-700">
-          Orders are unavailable.{" "}
-          <button type="button" className="font-semibold underline" onClick={() => refetch()}>
-            Try again
-          </button>
-        </p>
-      ) : data?.items.length ? (
-        <div className="mt-6 divide-y divide-emmac-line border-y border-emmac-line">
-          {data.items.map((order) => (
-            <Link
-              key={order.id}
-              href={`/orders/${encodeURIComponent(order.reference)}`}
-              className="group flex flex-wrap items-center justify-between gap-3 py-4 hover:bg-emmac-pale/30"
-            >
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <strong className="text-sm text-emmac-ink sm:text-base">{order.reference}</strong>
-                  <span className="rounded-full bg-emmac-pale px-2.5 py-1 text-[11px] font-bold capitalize text-emmac-rose">
-                    {statusLabel(order.status)}
-                  </span>
-                  <PaymentBadge order={order} />
-                </div>
-                <p className="mt-1.5 text-xs text-emmac-muted">
-                  {dateFormat.format(new Date(order.createdAt))} · {order.itemCount}{" "}
-                  {order.itemCount === 1 ? "item" : "items"}
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <strong className="text-sm text-emmac-ink sm:text-base">
-                  {money(order.total)}
-                </strong>
-                <ArrowRight
-                  size={17}
-                  className="text-emmac-rose transition-transform group-hover:translate-x-1"
-                />
-              </div>
-            </Link>
-          ))}
-        </div>
-      ) : (
-        <div className="mt-6 rounded-xl border border-dashed border-emmac-line bg-emmac-pale/40 px-5 py-7 text-center">
-          <ShoppingBag size={25} className="mx-auto text-emmac-rose" />
-          <h3 className="mt-2 font-semibold text-emmac-ink">No orders yet</h3>
-          <p className="mt-1 text-sm text-emmac-muted">Your first order will appear here.</p>
-          <Link
-            href="/shop"
-            className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-emmac-rose"
-          >
-            Explore the shop <ArrowRight size={16} />
-          </Link>
-        </div>
-      )}
-      {!compact && data && data.meta.pages > 1 && (
-        <div className="mt-5 flex items-center justify-between text-sm">
-          <button
-            type="button"
-            disabled={page <= 1}
-            onClick={() => setPage(page - 1)}
-            className="font-semibold text-emmac-rose disabled:opacity-40"
-          >
-            Previous
-          </button>
-          <span className="text-emmac-muted">
-            Page {page} of {data.meta.pages}
-          </span>
-          <button
-            type="button"
-            disabled={!data.meta.hasNextPage}
-            onClick={() => setPage(page + 1)}
-            className="font-semibold text-emmac-rose disabled:opacity-40"
-          >
-            Next
-          </button>
-        </div>
-      )}
-    </section>
-  );
-}
 
 export function AccountDashboard({
   tab,
@@ -175,6 +33,7 @@ export function AccountDashboard({
 }) {
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
+  const unread = useUnreadCount(user);
   const signOut = async () => {
     setSignOutError("");
     setSigningOut(true);
@@ -240,6 +99,7 @@ export function AccountDashboard({
                   >
                     <Icon size={18} />
                     {item.label}
+                    {item.id === "notifications" && <UnreadBadge count={unread} />}
                   </Link>
                 );
               })}
@@ -301,6 +161,7 @@ export function AccountDashboard({
               </>
             )}
             {tab === "orders" && <OrderHistory />}
+            {tab === "notifications" && <Notifications user={user} />}
             {tab === "addresses" && <AddressBook />}
             {tab === "profile" && <ProfileSettings user={user} />}
             {tab === "security" && <SecuritySettings user={user} onSignedOut={onSignedOut} />}

@@ -1258,11 +1258,6 @@ body {
 .faq-list > p {
   margin-top: 34px;
 }
-.loading-line {
-  text-align: center;
-  padding: 100px;
-  color: var(--muted);
-}
 @media (max-width: 1050px) {
   .header-inner {
     gap: 25px;
@@ -2191,6 +2186,10 @@ body:has(.back-to-top) :is(.routine-launch-float, .routine-widget) {
   font-size: 14px;
   font-weight: 700;
 }
+/* The advisor's own page already is the chat, and the button would cover its send button. */
+body:has(.routine-route) .routine-launch-float {
+  display: none;
+}
 .routine-launch-float:hover {
   background: var(--rose);
 }
@@ -2441,10 +2440,71 @@ body:has(.back-to-top) :is(.routine-launch-float, .routine-widget) {
 }
 .routine-compose {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   padding: 14px 16px;
   border-top: 1px solid var(--line);
   background: var(--paper);
+}
+.routine-compose .routine-photo-button {
+  background: var(--pale);
+  color: var(--berry);
+}
+.routine-photo-preview {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+.routine-photo-preview img {
+  width: 64px;
+  height: 64px;
+  flex: none;
+  border-radius: 12px;
+  object-fit: cover;
+}
+.routine-photo-preview p {
+  flex: 1;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.routine-compose .routine-photo-preview button {
+  background: transparent;
+  color: var(--cocoa);
+}
+.routine-sent-photo {
+  align-self: flex-end;
+  width: min(220px, 70%);
+  margin: 0;
+}
+.routine-sent-photo img {
+  display: block;
+  width: 100%;
+  /* A fixed shape, so the chat does not jump when the photo arrives. */
+  aspect-ratio: 1;
+  border-radius: 16px;
+  background: var(--pale);
+  object-fit: cover;
+}
+.routine-sent-photo figcaption {
+  display: flex;
+  justify-content: flex-end;
+  gap: 14px;
+}
+.routine-sent-photo button {
+  min-height: 36px;
+  color: var(--muted);
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.routine-compose .routine-note {
+  width: 100%;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.35;
+  text-align: center;
 }
 .routine-compose input {
   flex: 1;
@@ -2639,7 +2699,7 @@ body:has(.back-to-top) :is(.routine-launch-float, .routine-widget) {
   }
 }
 
-/* Skin Guide conversation workspace */
+/* Beauty Advisor conversation workspace */
 .routine-chat.is-page {
   width: min(1050px, 100%);
 }
@@ -2836,5 +2896,68 @@ body:has(.back-to-top) :is(.routine-launch-float, .routine-widget) {
   }
   .routine-chat-head .routine-restart span {
     display: none;
+  }
+}
+
+/*
+ * Loading state of any component drawn with sample data (components/ui/skeleton).
+ * A thick line through each line of text makes a bar exactly as long as the text.
+ */
+.skeleton {
+  display: contents;
+}
+.skeleton > * {
+  animation: skeleton-pulse 1.6s ease-in-out infinite;
+}
+.skeleton *,
+.skeleton *::placeholder {
+  color: transparent !important;
+  text-decoration-line: line-through !important;
+  text-decoration-style: solid !important;
+  text-decoration-color: var(--line) !important;
+  text-decoration-thickness: 0.72em !important;
+  text-shadow: none !important;
+}
+.skeleton * {
+  border-color: var(--line) !important;
+}
+.skeleton svg,
+.skeleton svg * {
+  color: var(--line) !important;
+}
+.skeleton img {
+  visibility: hidden;
+}
+.skeleton
+  :is(
+    .button,
+    .order-confirm-icon,
+    .routine-bubble.is-customer,
+    .order-progress .is-active > span,
+    .checkout-steps .is-current > span,
+    [class^="bg-emmac-berry"],
+    [class*=" bg-emmac-berry"],
+    [class^="bg-emmac-rose"],
+    [class*=" bg-emmac-rose"]
+  ) {
+  border-color: var(--line) !important;
+  background: var(--line) !important;
+}
+.skeleton :is(.button, [class*=" bg-emmac-berry"], [class*=" bg-emmac-rose"]) svg {
+  visibility: hidden;
+}
+.skeleton :is(input[type="radio"], input[type="checkbox"]) {
+  border-radius: 999px;
+  background: var(--line);
+  appearance: none;
+}
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton > * {
+    animation: none;
   }
 }

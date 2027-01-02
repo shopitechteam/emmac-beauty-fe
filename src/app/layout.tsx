@@ -5,6 +5,7 @@ import "./shopping-flow.css";
 import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
 import { BottomTabs } from "@/components/bottom-tabs";
+import { NotificationsLive } from "@/components/notifications-live";
 import { Providers } from "@/components/providers";
 import { RoutineWidgetProvider } from "@/components/routine-launcher";
 import { JsonLd } from "@/components/json-ld";
@@ -55,6 +56,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <main id="main">{children}</main>
             <Footer />
             <BottomTabs />
+            <NotificationsLive />
           </RoutineWidgetProvider>
         </Providers>
         <JsonLd data={[organizationJsonLd(), websiteJsonLd()]} />

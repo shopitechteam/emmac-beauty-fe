@@ -7,29 +7,17 @@ import { MobileAppBar } from "@/components/mobile-app-bar";
 import { AccountAuth } from "@/components/account/account-auth";
 import { AccountDashboard } from "@/components/account/account-dashboard";
 import { AccountMenu, accountSections } from "@/components/account/account-menu";
+import { Skeleton } from "@/components/ui/skeleton";
+import { notificationsKey, stockAlertsKey } from "@/lib/notifications";
 import { ApiError, getSession, sessionRequest } from "@/lib/client-api";
+import { sampleUser } from "@/lib/samples";
 import type { AccountUser } from "@/lib/types";
 
 export default function AccountPage() {
   return (
-    <Suspense
-      fallback={
-        <>
-          <MobileAppBar title="Profile" backHref="/" />
-          <AccountLoading />
-        </>
-      }
-    >
+    <Suspense>
       <AccountContent />
     </Suspense>
-  );
-}
-
-function AccountLoading() {
-  return (
-    <div className="container py-20 text-center text-emmac-muted" role="status">
-      Checking your account...
-    </div>
   );
 }
 
@@ -50,7 +38,9 @@ function AccountContent() {
     error,
     refetch,
   } = useQuery({ queryKey: ["me"], queryFn: () => getSession<AccountUser | null>(), retry: false });
-  const signInReturn = next === "/checkout" || next === "/routine" ? next : undefined;
+  const productReturn = /^\/products\/[a-z0-9-]+(\?variant=[a-f0-9]{24})?$/.test(next ?? "");
+  const signInReturn =
+    next && (next === "/checkout" || next === "/routine" || productReturn) ? next : undefined;
   const returningTo = !user ? signInReturn : undefined;
   const rootView = !section && (user || showGuestMenu);
   const appBar = (
@@ -59,9 +49,11 @@ function AccountContent() {
       backHref={returningTo ?? (rootView ? "/" : "/account")}
       backLabel={
         returningTo === "/routine"
-          ? "Back to Skin Guide"
+          ? "Back to Beauty Advisor"
           : returningTo
-            ? "Back to checkout"
+            ? productReturn
+              ? "Back to product"
+              : "Back to checkout"
             : rootView
               ? "Back"
               : "Back to profile"
@@ -82,16 +74,22 @@ function AccountContent() {
     client.setQueryData(["me"], null);
     client.removeQueries({ queryKey: ["my-orders"] });
     client.removeQueries({ queryKey: ["addresses"] });
+    client.removeQueries({ queryKey: notificationsKey });
+    client.removeQueries({ queryKey: stockAlertsKey });
     client.invalidateQueries({ queryKey: ["cart"] });
     setNotice(message);
     if (requestedTab || next) router.replace(message ? "/account?tab=sign-in" : "/account");
     router.refresh();
   };
-  if (isPending)
+  // The sign-in form needs nothing from the API, so it shows at once.
+  const wantsSignIn = requestedTab === "sign-in" || Boolean(next);
+  if (isPending && !wantsSignIn)
     return (
       <>
         {appBar}
-        <AccountLoading />
+        <Skeleton label="Checking your account">
+          <AccountDashboard tab={tab} user={sampleUser} onSignedOut={signedOut} />
+        </Skeleton>
       </>
     );
   if (isError && !(error instanceof ApiError && error.status === 401))

@@ -19,7 +19,7 @@ import {
   Truck,
   Zap,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { apiRequest } from "@/lib/client-api";
 import { cartQuantity } from "@/lib/cart";
 import { shopHref } from "@/lib/catalog-query";
@@ -36,8 +36,10 @@ import type {
   Variant,
 } from "@/lib/types";
 import { ProductCard as RelatedCard } from "@/components/product-card";
+import { ProductSlides } from "@/components/product-slides";
 import { ProductReviews } from "@/components/product-reviews";
 import { PdpStockBadge } from "@/components/pdp-stock-badge";
+import { NotifyButton, NotifyDetails, useStockAlert } from "@/components/stock-alert";
 import { MobileAppBar } from "@/components/mobile-app-bar";
 import {
   Select,
@@ -54,6 +56,10 @@ function variantLabel(variant: Variant) {
       .filter(Boolean)
       .join(" · ") || variant.sku
   );
+}
+
+function isSoldOut(variant: Variant) {
+  return !variant.isOnRequest && variant.stock <= 0;
 }
 
 export function ProductExperience({
@@ -83,6 +89,7 @@ export function ProductExperience({
   const [shareFeedback, setShareFeedback] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
   const galleryStage = useRef<HTMLDivElement>(null);
+  const thumbnails = useRef<HTMLDivElement>(null);
   const selected = variants.find((variant) => variant.id === selectedId);
   const { data: cart, isPending: cartPending } = useQuery({
     queryKey: ["cart"],
@@ -135,6 +142,13 @@ export function ProductExperience({
   const stockState: StockState =
     selected?.stockState ??
     (selected?.stock && selected.stock > 0 ? "in" : selected?.isOnRequest ? "onRequest" : "out");
+  const soldOut = stockState === "out" && Boolean(selected);
+  const alert = useStockAlert({
+    productId: product.id,
+    slug: product.slug,
+    variantId: selectedId,
+    soldOut,
+  });
   const compare =
     selected?.compareAtPrice && selected.compareAtPrice > selected.price
       ? selected.compareAtPrice
@@ -184,6 +198,16 @@ export function ProductExperience({
     url.searchParams.set("variant", id);
     window.history.replaceState(null, "", url);
   };
+  // Keep the thumbnail of the picture on show in sight.
+  useEffect(() => {
+    const row = thumbnails.current;
+    const active = row?.children[currentImage];
+    if (!row || !(active instanceof HTMLElement)) return;
+    row.scrollTo({
+      left: active.offsetLeft - row.offsetLeft - (row.clientWidth - active.offsetWidth) / 2,
+      behavior: "smooth",
+    });
+  }, [currentImage]);
   const moveImage = (direction: number) =>
     setCurrentImage((index) => (index + direction + slides.length) % slides.length);
 
@@ -216,39 +240,62 @@ export function ProductExperience({
       <section className="container pdp-layout">
         <div className="pdp-gallery">
           <div className="pdp-stage" ref={galleryStage}>
-            {slide?.kind === "video" ? (
-              <video
-                key={slide.src}
-                src={slide.src}
-                poster={slide.poster}
-                controls
-                playsInline
-                preload="metadata"
-                aria-label={`${product.name} product video`}
-              />
-            ) : slide ? (
-              <button
-                type="button"
-                onClick={() => dialog.current?.showModal()}
-                aria-label="Enlarge product image"
-                className="pdp-stage-open"
-              >
-                <Image
-                  src={slide.src}
-                  alt={altFor(slide.src)}
-                  fill
-                  unoptimized={!canOptimizeImage(slide.src)}
-                  preload
-                  fetchPriority="high"
-                  sizes="(max-width: 800px) 100vw, 56vw"
-                />
-                <span>
-                  <Maximize2 size={16} /> View larger
-                </span>
-              </button>
+            {slides.length ? (
+              <ProductSlides key={selectedId} index={currentImage} onIndexChange={setCurrentImage}>
+                {slides.map((item, index) =>
+                  item.kind === "video" ? (
+                    <video
+                      key={item.src}
+                      src={item.src}
+                      poster={item.poster}
+                      controls
+                      playsInline
+                      preload="metadata"
+                      aria-label={`${product.name} product video`}
+                    />
+                  ) : (
+                    <button
+                      key={item.src}
+                      type="button"
+                      onClick={() => dialog.current?.showModal()}
+                      aria-label="Enlarge product image"
+                      tabIndex={index === currentImage ? undefined : -1}
+                      className="pdp-stage-open"
+                    >
+                      <Image
+                        src={item.src}
+                        alt={altFor(item.src)}
+                        fill
+                        unoptimized={!canOptimizeImage(item.src)}
+                        // The next picture is ready before a swipe reaches it.
+                        {...(index === 0
+                          ? { preload: true, fetchPriority: "high" }
+                          : {
+                              loading: index <= currentImage + 1 ? "eager" : "lazy",
+                              fetchPriority: "low",
+                            })}
+                        sizes="(max-width: 800px) 100vw, 56vw"
+                      />
+                      <span>
+                        <Maximize2 size={16} /> View larger
+                      </span>
+                    </button>
+                  ),
+                )}
+              </ProductSlides>
             ) : (
               <div className="detail-placeholder">
                 emmac<span>.</span>
+              </div>
+            )}
+            {slides.length > 1 && slide.kind === "image" && (
+              <div className="pdp-stage-dots" aria-hidden="true">
+                {slides.map((item, index) => (
+                  <i
+                    key={`${item.kind}-${item.src}`}
+                    className={index === currentImage ? "is-active" : undefined}
+                  />
+                ))}
               </div>
             )}
             {slides.length > 1 && (
@@ -263,7 +310,7 @@ export function ProductExperience({
             )}
           </div>
           {slides.length > 1 && (
-            <div className="pdp-thumbnails" aria-label="Product images">
+            <div className="pdp-thumbnails" aria-label="Product images" ref={thumbnails}>
               {slides.map((item, index) => (
                 <button
                   key={`${item.kind}-${item.src}`}
@@ -351,10 +398,12 @@ export function ProductExperience({
                       type="button"
                       onClick={() => chooseVariant(variant.id)}
                       aria-pressed={selectedId === variant.id}
-                      disabled={!variant.isOnRequest && variant.stock <= 0}
                     >
                       <strong>{variantLabel(variant)}</strong>
-                      <span>{money(variant.price)}</span>
+                      <span>
+                        {money(variant.price)}
+                        {isSoldOut(variant) && " · Sold out"}
+                      </span>
                     </button>
                   ))}
                 </div>
@@ -365,12 +414,9 @@ export function ProductExperience({
                   </SelectTrigger>
                   <SelectContent>
                     {variants.map((variant) => (
-                      <SelectItem
-                        key={variant.id}
-                        value={variant.id}
-                        disabled={!variant.isOnRequest && variant.stock <= 0}
-                      >
+                      <SelectItem key={variant.id} value={variant.id}>
                         {variantLabel(variant)} · {money(variant.price)}
+                        {isSoldOut(variant) && " · Sold out"}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -388,7 +434,17 @@ export function ProductExperience({
               ))}
             </div>
           ) : null}
-          {variants.length ? (
+          {soldOut ? (
+            <div className="pdp-purchase">
+              <NotifyButton alert={alert} className="w-full" />
+              <NotifyDetails alert={alert} />
+              {isInBag && (
+                <Link href="/cart" className="pdp-bag-link">
+                  View your bag <ArrowRight size={15} />
+                </Link>
+              )}
+            </div>
+          ) : variants.length ? (
             <div className="pdp-purchase">
               <div className="pdp-purchase-row">
                 <div className="quantity-control">
@@ -553,7 +609,9 @@ export function ProductExperience({
             <span role="status">{isInBag ? "In your bag" : "Price"}</span>
             <strong>{money(selected.price)}</strong>
           </div>
-          {isInBag ? (
+          {soldOut ? (
+            <NotifyButton alert={alert} />
+          ) : isInBag ? (
             <Link
               href="/cart"
               className="inline-flex min-h-12 min-w-34.5 items-center justify-center gap-2 rounded-lg border border-emmac-berry px-4 text-sm font-semibold text-emmac-berry"
@@ -582,6 +640,9 @@ export function ProductExperience({
       <dialog
         ref={dialog}
         className="pdp-lightbox"
+        onClose={(event) =>
+          event.currentTarget.querySelectorAll("video").forEach((video) => video.pause())
+        }
         onClick={(event) => {
           if (event.target === dialog.current) dialog.current?.close();
         }}
@@ -594,27 +655,32 @@ export function ProductExperience({
         >
           ×
         </button>
-        {slide && (
+        {slides.length > 0 && (
           <div className="pdp-lightbox-image">
-            {slide.kind === "video" ? (
-              <video
-                key={slide.src}
-                src={slide.src}
-                poster={slide.poster}
-                controls
-                playsInline
-                preload="metadata"
-                aria-label={`${product.name} product video`}
-              />
-            ) : (
-              <Image
-                src={slide.src}
-                alt={altFor(slide.src)}
-                fill
-                unoptimized={!canOptimizeImage(slide.src)}
-                sizes="90vw"
-              />
-            )}
+            <ProductSlides key={selectedId} index={currentImage} onIndexChange={setCurrentImage}>
+              {slides.map((item) =>
+                item.kind === "video" ? (
+                  <video
+                    key={item.src}
+                    src={item.src}
+                    poster={item.poster}
+                    controls
+                    playsInline
+                    preload="none"
+                    aria-label={`${product.name} product video`}
+                  />
+                ) : (
+                  <Image
+                    key={item.src}
+                    src={item.src}
+                    alt={altFor(item.src)}
+                    fill
+                    unoptimized={!canOptimizeImage(item.src)}
+                    sizes="90vw"
+                  />
+                ),
+              )}
+            </ProductSlides>
           </div>
         )}
         {slides.length > 1 && (

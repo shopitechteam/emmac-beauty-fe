@@ -1,5 +1,6 @@
 import Link from "next/link";
 import {
+  Bell,
   ChevronRight,
   CircleHelp,
   LogOut,
@@ -8,6 +9,7 @@ import {
   ShieldCheck,
   UserRound,
 } from "lucide-react";
+import { badgeText, useUnreadCount } from "@/lib/notifications";
 import type { AccountUser } from "@/lib/types";
 
 const sections = [
@@ -16,6 +18,12 @@ const sections = [
     label: "My orders",
     description: "Track orders and view purchases",
     icon: Package,
+  },
+  {
+    id: "notifications",
+    label: "Notifications",
+    description: "Order updates and back-in-stock news",
+    icon: Bell,
   },
   {
     id: "addresses",
@@ -50,6 +58,16 @@ const iconClass =
   "grid size-10 shrink-0 place-items-center rounded-xl bg-emmac-pale text-emmac-berry";
 const listClass = "divide-y divide-emmac-line rounded-2xl border border-emmac-line bg-emmac-paper";
 
+export function UnreadBadge({ count }: { count: number }) {
+  if (!count) return null;
+  return (
+    <span className="min-w-6 shrink-0 rounded-full bg-emmac-rose px-1.5 py-0.5 text-center text-xs font-bold text-white">
+      {badgeText(count)}
+      <span className="sr-only"> unread</span>
+    </span>
+  );
+}
+
 export function AccountMenu({
   user,
   onSignOut,
@@ -61,13 +79,14 @@ export function AccountMenu({
   signingOut?: boolean;
   signOutError?: string;
 }) {
+  const unread = useUnreadCount(user);
   const name = user && [user.firstName, user.lastName].filter(Boolean).join(" ");
   const initials =
     user &&
     (`${user.firstName?.[0] ?? ""}${user.lastName?.[0] ?? ""}` || user.email[0])?.toUpperCase();
   const groups = [
-    { label: "Shopping", entries: sections.slice(0, 2) },
-    { label: "Account settings", entries: sections.slice(2) },
+    { label: "Shopping", entries: sections.slice(0, 3) },
+    { label: "Account settings", entries: sections.slice(3) },
   ];
 
   return (
@@ -112,6 +131,7 @@ export function AccountMenu({
                       <span className="block text-sm font-semibold text-emmac-ink">{label}</span>
                       <span className="mt-0.5 block text-xs text-emmac-muted">{description}</span>
                     </span>
+                    {id === "notifications" && <UnreadBadge count={unread} />}
                     <ChevronRight
                       size={17}
                       className="shrink-0 text-emmac-rose"

@@ -21,7 +21,7 @@ const RoutineChat = dynamic(
   {
     loading: () => (
       <p className="routine-widget-loading" role="status">
-        Opening Skin Guide…
+        Opening Beauty Advisor…
       </p>
     ),
   },
@@ -119,7 +119,7 @@ export function RoutineWidgetProvider({ children }: { children: ReactNode }) {
         <span className="routine-launch-icon">
           {open ? <X size={19} aria-hidden /> : <Sparkles size={19} aria-hidden />}
         </span>
-        Skin Guide
+        Beauty Advisor
       </button>
       {active &&
         createPortal(
@@ -128,7 +128,7 @@ export function RoutineWidgetProvider({ children }: { children: ReactNode }) {
             id={dialogId}
             className="routine-widget"
             role="dialog"
-            aria-label="Emmac Skin Guide"
+            aria-label="Emmac Beauty Advisor"
             tabIndex={-1}
           >
             <RoutineChat audience={active.audience} onClose={close} />
@@ -163,10 +163,10 @@ export function RoutineLauncher({
         aria-expanded={widget?.open ?? false}
         aria-controls={widget?.open ? widget.dialogId : undefined}
       >
-        Find your routine <ArrowRight size={17} aria-hidden />
+        Ask the Beauty Advisor <ArrowRight size={17} aria-hidden />
       </button>
       <Link href={mobileHref} className={`${actionClass} routine-launch-mobile`}>
-        Find your routine <ArrowRight size={17} aria-hidden />
+        Ask the Beauty Advisor <ArrowRight size={17} aria-hidden />
       </Link>
     </>
   );

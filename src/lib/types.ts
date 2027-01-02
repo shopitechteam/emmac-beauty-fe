@@ -230,6 +230,8 @@ export type Order = {
     at: string;
     lines: Array<{ itemId: string; quantity: number }>;
   }>;
+  /** The PDF the customer can download: none for an order that was never paid. */
+  document?: "receipt" | "confirmation" | "";
   /** Money Emmac owes back and has not sent yet. */
   refundDue?: number;
   cancelledAt?: string | null;
@@ -244,6 +246,9 @@ export type OrderSummary = {
   paymentMethod: string;
   total: number;
   itemCount: number;
+  /** The first item's name. */
+  previewName?: string;
+  trackingNumber?: string;
   createdAt: string;
 };
 export type SavedAddress = {
@@ -270,3 +275,38 @@ export type AuthData = {
   user: AccountUser;
   tokens: { accessToken: string; refreshToken: string };
 };
+export type AppNotification = {
+  id: string;
+  type: string;
+  topic: "orders" | "stock";
+  title: string;
+  body: string;
+  /** A path on this site. */
+  href: string;
+  imageUrl?: string;
+  readAt: string | null;
+  createdAt: string;
+};
+export type StockAlerts = {
+  items: Array<{
+    productId: string;
+    variantId: string;
+    name: string;
+    brand: string;
+    label: string;
+    imageUrl: string;
+    /** Empty when the item is no longer sold. */
+    href: string;
+    createdAt: string;
+  }>;
+  /** Where back-in-stock news will be sent; empty for a channel that is off. */
+  reach: { email: string; sms: string; smsAvailable: boolean };
+};
+type ChannelPreferences = {
+  /** Whether the shop has this channel set up. */
+  available: boolean;
+  to: string;
+  orders: boolean;
+  stock: boolean;
+};
+export type NotificationPreferences = { email: ChannelPreferences; sms: ChannelPreferences };

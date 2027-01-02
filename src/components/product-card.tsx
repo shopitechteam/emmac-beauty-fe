@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Star } from "lucide-react";
 import type { ProductCard as ProductCardType } from "@/lib/types";
+import { isSample } from "@/lib/samples";
 import { canOptimizeImage, money } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
@@ -37,6 +38,7 @@ export function ProductCard({
   return (
     <Link
       href={`/products/${product.slug}`}
+      prefetch={isSample(product.id) ? false : undefined}
       aria-label={`View ${product.name}`}
       className={cn(
         "group flex min-w-0 flex-col overflow-hidden rounded-xl border border-emmac-line bg-emmac-paper transition-[border-color,box-shadow] duration-200 hover:border-emmac-rose/50 hover:shadow-[0_8px_24px_#6b263e12] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emmac-rose",

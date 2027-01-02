@@ -3,6 +3,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Menu, Search, ShoppingBag, UserRound, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { badgeText } from "@/lib/notifications";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useShopper } from "@/lib/use-shopper";
 import { Logo } from "@/components/logo";
 const links = [
@@ -22,7 +24,7 @@ export function Header() {
   const isShop = pathname === "/shop" || pathname.startsWith("/shop/");
   const searchOpen = searchOpenPath === pathname;
   const router = useRouter();
-  const { user, bagCount, bagLabel } = useShopper();
+  const { user, checkingUser, bagCount, bagLabel, unreadCount } = useShopper();
   const accountName = user
     ? [user.firstName, user.lastName].filter(Boolean).join(" ") || user.email.split("@")[0]
     : "Sign in";
@@ -127,13 +129,26 @@ export function Header() {
             <Link
               className="account-link"
               href="/account"
-              aria-label={user ? `Your account, ${accountName}` : "Sign in"}
+              aria-label={
+                user
+                  ? `Your account, ${accountName}${unreadCount ? `, ${unreadCount} unread notifications` : ""}`
+                  : "Sign in"
+              }
               title={accountName}
             >
-              <span className="account-avatar" aria-hidden="true">
+              <span className="account-avatar relative" aria-hidden="true">
                 {user ? avatarInitials : <UserRound size={19} />}
+                {unreadCount > 0 && (
+                  <span key={unreadCount} className="bag-count">
+                    {badgeText(unreadCount)}
+                  </span>
+                )}
               </span>
-              <span className="account-name">{accountName}</span>
+              <span className="account-name">
+                <Skeleton loading={checkingUser} label="">
+                  <span>{accountName}</span>
+                </Skeleton>
+              </span>
             </Link>
             <Link
               className="icon-button bag-icon"

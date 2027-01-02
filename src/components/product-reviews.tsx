@@ -15,6 +15,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { sampleReviews } from "@/lib/samples";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -74,7 +76,9 @@ export function ProductReviews({
     initialData: filtersAreDefault && initial ? { pages: [initial], pageParams: [1] } : undefined,
     retry: 1,
   });
-  const reviews = query.data?.pages.flatMap((page) => page.items) || [];
+  const reviews = query.isPending
+    ? sampleReviews(3)
+    : (query.data?.pages.flatMap((page) => page.items) ?? []);
   const total = query.data?.pages[0]?.meta.total ?? initial?.meta.total ?? stats?.totalReviews ?? 0;
   const average = stats?.averageRating ?? 0;
   const breakdown = [
@@ -157,6 +161,66 @@ export function ProductReviews({
       setVoteId("");
     }
   }
+  const reviewItem = (review: Review) => (
+    <article key={review.id} className="pdp-review-item">
+      <div className="pdp-review-item-top">
+        <div>
+          <Stars value={review.rating} size={14} />
+          {review.verifiedPurchase && (
+            <span className="pdp-verified">
+              <Check size={13} /> Verified buyer
+            </span>
+          )}
+        </div>
+        <time dateTime={review.createdAt}>{reviewDateLabel(review.createdAt)}</time>
+      </div>
+      <p>{review.comment}</p>
+      {review.images?.length > 0 && (
+        <div className="pdp-review-photos">
+          {review.images.map((url) => (
+            <a key={url} href={url} target="_blank" rel="noreferrer">
+              <Image
+                src={url}
+                alt={`Photo from ${review.user.name}'s review`}
+                fill
+                unoptimized
+                sizes="80px"
+              />
+            </a>
+          ))}
+        </div>
+      )}
+      <div className="pdp-review-author">
+        <strong>{review.user.name}</strong>
+        <div>
+          <button
+            type="button"
+            onClick={() => vote(review.id, "like")}
+            disabled={voteId === review.id}
+            aria-pressed={review.userHasLiked}
+          >
+            <ThumbsUp size={14} /> Helpful {review.likeCount > 0 && review.likeCount}
+          </button>
+          <button
+            type="button"
+            onClick={() => vote(review.id, "dislike")}
+            disabled={voteId === review.id}
+            aria-label="Not helpful"
+            aria-pressed={review.userHasDisliked}
+          >
+            <ThumbsDown size={14} /> {review.dislikeCount > 0 && review.dislikeCount}
+          </button>
+        </div>
+      </div>
+      {review.replies?.map((reply) => (
+        <div key={reply.id} className="pdp-review-reply">
+          <strong>{reply.userType === "seller" ? "Emmac" : reply.user.name}</strong>
+          <p>{reply.comment}</p>
+        </div>
+      ))}
+    </article>
+  );
+
   return (
     <section id="reviews" className="pdp-reviews" aria-labelledby="pdp-reviews-heading">
       <div className="pdp-review-heading">
@@ -275,85 +339,31 @@ export function ProductReviews({
               </Select>
             </div>
           </div>
-          {query.isPending ? (
-            <p className="pdp-review-loading">Loading reviews…</p>
-          ) : query.isError ? (
+          {query.isError && !query.data ? (
             <p className="pdp-review-loading">Reviews are unavailable right now.</p>
           ) : reviews.length ? (
-            <div className="pdp-review-list">
-              {reviews.map((review) => (
-                <article key={review.id} className="pdp-review-item">
-                  <div className="pdp-review-item-top">
-                    <div>
-                      <Stars value={review.rating} size={14} />
-                      {review.verifiedPurchase && (
-                        <span className="pdp-verified">
-                          <Check size={13} /> Verified buyer
-                        </span>
-                      )}
-                    </div>
-                    <time dateTime={review.createdAt}>{reviewDateLabel(review.createdAt)}</time>
-                  </div>
-                  <p>{review.comment}</p>
-                  {review.images?.length > 0 && (
-                    <div className="pdp-review-photos">
-                      {review.images.map((url) => (
-                        <a key={url} href={url} target="_blank" rel="noreferrer">
-                          <Image
-                            src={url}
-                            alt={`Photo from ${review.user.name}'s review`}
-                            fill
-                            unoptimized
-                            sizes="80px"
-                          />
-                        </a>
-                      ))}
-                    </div>
-                  )}
-                  <div className="pdp-review-author">
-                    <strong>{review.user.name}</strong>
-                    <div>
-                      <button
-                        type="button"
-                        onClick={() => vote(review.id, "like")}
-                        disabled={voteId === review.id}
-                        aria-pressed={review.userHasLiked}
-                      >
-                        <ThumbsUp size={14} /> Helpful {review.likeCount > 0 && review.likeCount}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => vote(review.id, "dislike")}
-                        disabled={voteId === review.id}
-                        aria-label="Not helpful"
-                        aria-pressed={review.userHasDisliked}
-                      >
-                        <ThumbsDown size={14} /> {review.dislikeCount > 0 && review.dislikeCount}
-                      </button>
-                    </div>
-                  </div>
-                  {review.replies?.map((reply) => (
-                    <div key={reply.id} className="pdp-review-reply">
-                      <strong>{reply.userType === "seller" ? "Emmac" : reply.user.name}</strong>
-                      <p>{reply.comment}</p>
-                    </div>
-                  ))}
-                </article>
-              ))}
-            </div>
+            <Skeleton loading={query.isPending} label="Loading reviews">
+              <div className="pdp-review-list">
+                {reviews.map(reviewItem)}
+                {query.isFetchingNextPage && (
+                  <Skeleton label="Loading more reviews">
+                    {sampleReviews(2).map(reviewItem)}
+                  </Skeleton>
+                )}
+              </div>
+            </Skeleton>
           ) : (
             <div className="pdp-review-empty">
               No reviews match these filters. Try another rating or remove a filter.
             </div>
           )}
-          {query.hasNextPage && (
+          {query.hasNextPage && !query.isFetchingNextPage && (
             <button
               type="button"
               className="button button-outline pdp-review-more"
-              disabled={query.isFetchingNextPage}
               onClick={() => query.fetchNextPage()}
             >
-              {query.isFetchingNextPage ? "Loading…" : `See more reviews (${total})`}
+              See more reviews ({total})
             </button>
           )}
         </>

@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, HeartHandshake, PackageCheck, Smartphone, Truck } from "lucide-react";
 import { JsonLd } from "@/components/json-ld";
+import { MobileAppBar } from "@/components/mobile-app-bar";
 import { RoutineLauncher } from "@/components/routine-launcher";
 import { organizationId, pageMetadata, websiteId } from "@/lib/seo";
 import { absoluteUrl } from "@/lib/site";
@@ -49,9 +50,11 @@ const promises = [
 export default function AboutPage() {
   return (
     <>
+      {/* The intro below keeps the page's h1, so the bar's title is plain text. */}
+      <MobileAppBar title="Our story" titleAs="p" backHref="/" />
       <div className="page-intro">
         <div className="container">
-          <span className="eyebrow">Our story</span>
+          <span className="eyebrow max-[760px]:hidden!">Our story</span>
           <h1>
             Beauty, close to <em>home.</em>
           </h1>

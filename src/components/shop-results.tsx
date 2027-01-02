@@ -5,14 +5,15 @@ import Link from "next/link";
 import { useEffect, useRef, type ReactNode } from "react";
 import { ProductCard } from "@/components/product-card";
 import { useShop } from "@/components/shop-shell";
+import { Skeleton } from "@/components/ui/skeleton";
 import { pageNumber, productQuery, shopHref, type CatalogFilters } from "@/lib/catalog-query";
 import { apiRequest } from "@/lib/client-api";
+import { sampleProducts } from "@/lib/samples";
 import type { Page, ProductCard as Product } from "@/lib/types";
 
 const gridClass = "grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4";
-const boneClass = "animate-pulse bg-emmac-line motion-reduce:animate-none";
 
-function ResultsFrame({ summary, children }: { summary: string; children: ReactNode }) {
+function ResultsFrame({ summary, children }: { summary: ReactNode; children: ReactNode }) {
   const { categoryName, chips } = useShop();
   return (
     <>
@@ -26,28 +27,23 @@ function ResultsFrame({ summary, children }: { summary: string; children: ReactN
   );
 }
 
-/** Placeholder cards, in the same grid as the real ones. */
+/** The results while they load: the same cards, drawn with sample products. */
 export function ShopResultsSkeleton() {
   return (
-    <ResultsFrame summary="Finding your beauty…">
-      <div role="status">
-        <span className="sr-only">Loading products…</span>
-        <div aria-hidden="true" className={gridClass}>
-          {Array.from({ length: 8 }, (_, i) => (
-            <div
-              key={i}
-              className="overflow-hidden rounded-xl border border-emmac-line bg-emmac-paper"
-            >
-              <div className={`aspect-5/4 ${boneClass}`} />
-              <div className="space-y-2.5 p-3">
-                <div className={`h-2.5 w-1/3 rounded ${boneClass}`} />
-                <div className={`h-3.5 w-4/5 rounded ${boneClass}`} />
-                <div className={`h-4 w-1/2 rounded ${boneClass}`} />
-              </div>
-            </div>
+    <ResultsFrame
+      summary={
+        <Skeleton label="Loading products">
+          <span>120 finds in the collection</span>
+        </Skeleton>
+      }
+    >
+      <Skeleton label="">
+        <div className={gridClass}>
+          {sampleProducts(8).map((product) => (
+            <ProductCard key={product.id} product={product} />
           ))}
         </div>
-      </div>
+      </Skeleton>
     </ResultsFrame>
   );
 }
@@ -151,7 +147,7 @@ export function ShopResults({
       ([entry]) => {
         if (entry.isIntersecting) void fetchNextPage();
       },
-      { rootMargin: "0px 0px 600px 0px" },
+      { rootMargin: "0px 0px 1000px 0px" },
     );
     observer.observe(target);
     return () => observer.disconnect();
@@ -171,6 +167,13 @@ export function ShopResults({
               // The first row is on screen at once on a phone: do not lazy-load it.
               <ProductCard key={product.id} product={product} eager={index < 2} />
             ))}
+            {hasNextPage && (!isFetchNextPageError || isFetchingNextPage) && (
+              <Skeleton label={isFetchingNextPage ? "Loading more products" : ""}>
+                {sampleProducts(4).map((product) => (
+                  <ProductCard key={product.id} product={product} />
+                ))}
+              </Skeleton>
+            )}
           </div>
           {hasNextPage ? (
             isFetchNextPageError && !isFetchingNextPage ? (
@@ -182,13 +185,7 @@ export function ShopResults({
                 Couldn’t load more. Try again
               </button>
             ) : (
-              <div ref={loadMore} className="shop-loader" role="status">
-                {isFetchingNextPage && <span className="sr-only">Loading more products…</span>}
-                <i aria-hidden="true" />
-                <i aria-hidden="true" />
-                <i aria-hidden="true" />
-                <i aria-hidden="true" />
-              </div>
+              <div ref={loadMore} />
             )
           ) : (
             firstPage === 1 &&

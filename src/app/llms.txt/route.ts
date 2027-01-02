@@ -46,7 +46,7 @@ export async function GET() {
     "## Main pages",
     "",
     `- [Shop all products](${absoluteUrl("/shop")}): the full catalogue with prices and stock`,
-    `- [Find your skincare routine](${absoluteUrl("/routine")}): a short skin guide that suggests a routine and products`,
+    `- [Beauty Advisor](${absoluteUrl("/routine")}): an AI assistant that suggests a routine and products`,
     `- [Delivery, payment and order FAQs](${absoluteUrl("/faq")})`,
     `- [About Emmac](${absoluteUrl("/about")}): who we are and how we choose products`,
     "",

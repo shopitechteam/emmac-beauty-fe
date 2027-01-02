@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 const base = (process.env.API_BASE_URL || "http://localhost:4000/api/v1").replace(/\/$/, "");
 const allowed =
-  /^(reviews(?:\/product\/[a-f0-9]{24}(?:\/(?:stats|eligibility))?|\/[a-f0-9]{24}\/(?:like|dislike))?|uploads\/reviews\/sign|products(?:\/[a-z0-9-]+)?|categories(?:\/tree|\/[a-z0-9-]+)?|brands(?:\/[a-z0-9-]+)?|delivery-options|cart(?:\/items(?:\/[a-z0-9]+)?|\/merge)?|orders(?:\/[A-Za-z0-9-]+(?:\/payment\/verify|\/cancel)?)?|auth(?:\/me|\/password|\/addresses(?:\/[a-f0-9]{24})?))$/;
+  /^(reviews(?:\/product\/[a-f0-9]{24}(?:\/(?:stats|eligibility))?|\/[a-f0-9]{24}\/(?:like|dislike))?|uploads\/reviews\/sign|products(?:\/[a-z0-9-]+)?|categories(?:\/tree|\/[a-z0-9-]+)?|brands(?:\/[a-z0-9-]+)?|delivery-options|notifications(?:\/(?:unread-count|read|preferences))?|stock-alerts(?:\/[a-f0-9]{24})?|cart(?:\/items(?:\/[a-z0-9]+)?|\/merge)?|orders(?:\/[A-Za-z0-9-]+(?:\/payment\/verify|\/cancel|\/receipt)?)?|auth(?:\/me|\/password|\/addresses(?:\/[a-f0-9]{24})?))$/;
 async function proxy(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   const { path } = await context.params;
   const route = path.join("/");
@@ -66,10 +66,15 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
       }
     }
     const retryAfter = upstream.headers.get("Retry-After");
-    const response = new NextResponse(await upstream.text(), {
+    // Set on a file, such as a receipt: the browser saves it under this name.
+    const disposition = upstream.headers.get("Content-Disposition");
+    const response = new NextResponse(await upstream.arrayBuffer(), {
       status: upstream.status,
       headers: {
         "Content-Type": upstream.headers.get("content-type") || "application/json",
+        ...(disposition
+          ? { "Content-Disposition": disposition, "Cache-Control": "private, no-store" }
+          : {}),
         ...(retryAfter ? { "Retry-After": retryAfter, "Cache-Control": "no-store" } : {}),
       },
     });
@@ -109,4 +114,4 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
     );
   }
 }
-export { proxy as GET, proxy as POST, proxy as PATCH, proxy as DELETE };
+export { proxy as GET, proxy as POST, proxy as PUT, proxy as PATCH, proxy as DELETE };

@@ -5,6 +5,8 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, MapPin, Pencil, Plus, Trash2 } from "lucide-react";
 import { CountyField, StreetField } from "@/components/address-fields";
+import { Skeleton } from "@/components/ui/skeleton";
+import { sampleAddresses } from "@/lib/samples";
 import { apiRequest } from "@/lib/client-api";
 import type { SavedAddress } from "@/lib/types";
 import { accountHref } from "./account-menu";
@@ -33,7 +35,9 @@ export function AddressBook({ compact = false }: { compact?: boolean }) {
     queryKey: ["addresses"],
     queryFn: () => apiRequest<SavedAddress[]>("auth/addresses"),
   });
-  const addresses = [...(data ?? [])].sort((a, b) => Number(b.isDefault) - Number(a.isDefault));
+  const addresses = [...(data ?? (isPending ? sampleAddresses : []))].sort(
+    (a, b) => Number(b.isDefault) - Number(a.isDefault),
+  );
   const save = useMutation({
     mutationFn: () =>
       apiRequest<SavedAddress>(editing === "new" ? "auth/addresses" : `auth/addresses/${editing}`, {
@@ -133,9 +137,7 @@ export function AddressBook({ compact = false }: { compact?: boolean }) {
           {notice}
         </p>
       )}
-      {isPending ? (
-        <p className="mt-6 text-sm text-emmac-muted">Loading addresses...</p>
-      ) : isError ? (
+      {isError ? (
         <div className="mt-6 rounded-lg bg-red-50 p-4 text-sm text-red-700">
           Could not load addresses.{" "}
           <button type="button" onClick={() => refetch()} className="font-semibold underline">
@@ -143,94 +145,96 @@ export function AddressBook({ compact = false }: { compact?: boolean }) {
           </button>
         </div>
       ) : addresses.length ? (
-        <div className={`mt-6 grid gap-3 ${compact ? "" : "lg:grid-cols-2"}`}>
-          {(compact ? addresses.slice(0, 1) : addresses).map((address) => (
-            <article
-              key={address.id}
-              className="rounded-xl border border-emmac-line bg-white p-4 sm:p-5"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <MapPin size={18} className="text-emmac-rose" />
-                  <h3 className="font-semibold text-emmac-ink">{address.label}</h3>
+        <Skeleton loading={isPending} label="Loading addresses">
+          <div className={`mt-6 grid gap-3 ${compact ? "" : "lg:grid-cols-2"}`}>
+            {(compact ? addresses.slice(0, 1) : addresses).map((address) => (
+              <article
+                key={address.id}
+                className="rounded-xl border border-emmac-line bg-white p-4 sm:p-5"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <MapPin size={18} className="text-emmac-rose" />
+                    <h3 className="font-semibold text-emmac-ink">{address.label}</h3>
+                  </div>
+                  {address.isDefault && (
+                    <span className="rounded-full bg-emmac-pale px-2.5 py-1 text-[11px] font-bold text-emmac-rose">
+                      Default
+                    </span>
+                  )}
                 </div>
-                {address.isDefault && (
-                  <span className="rounded-full bg-emmac-pale px-2.5 py-1 text-[11px] font-bold text-emmac-rose">
-                    Default
-                  </span>
-                )}
-              </div>
-              <p className="mt-3 text-sm font-semibold text-emmac-ink">
-                {address.firstName} {address.lastName}
-              </p>
-              <p className="mt-1 text-sm leading-relaxed text-emmac-muted">
-                {address.addressLine}
-                <br />
-                {address.town}, {address.county}
-                <br />
-                {address.phone}
-              </p>
-              {!compact && (
-                <div className="mt-4 flex flex-wrap gap-3 border-t border-emmac-line pt-4 text-sm font-semibold">
-                  <button
-                    type="button"
-                    onClick={() => edit(address)}
-                    className="inline-flex items-center gap-1.5 text-emmac-rose hover:text-emmac-berry"
-                  >
-                    <Pencil size={15} /> Edit
-                  </button>
-                  {!address.isDefault && (
+                <p className="mt-3 text-sm font-semibold text-emmac-ink">
+                  {address.firstName} {address.lastName}
+                </p>
+                <p className="mt-1 text-sm leading-relaxed text-emmac-muted">
+                  {address.addressLine}
+                  <br />
+                  {address.town}, {address.county}
+                  <br />
+                  {address.phone}
+                </p>
+                {!compact && (
+                  <div className="mt-4 flex flex-wrap gap-3 border-t border-emmac-line pt-4 text-sm font-semibold">
                     <button
                       type="button"
-                      disabled={makeDefault.isPending}
-                      onClick={() => makeDefault.mutate(address)}
+                      onClick={() => edit(address)}
                       className="inline-flex items-center gap-1.5 text-emmac-rose hover:text-emmac-berry"
                     >
-                      <Check size={15} /> Make default
+                      <Pencil size={15} /> Edit
                     </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDeleting(address.id);
-                      remove.reset();
-                    }}
-                    className="ml-auto inline-flex items-center gap-1.5 text-red-700"
-                  >
-                    <Trash2 size={15} /> Remove
-                  </button>
-                </div>
-              )}
-              {deleting === address.id && !compact && (
-                <div className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-800">
-                  <p>Remove this address from your account?</p>
-                  {remove.isError && (
-                    <p role="alert" className="mt-1">
-                      {remove.error.message}
-                    </p>
-                  )}
-                  <div className="mt-3 flex gap-3">
+                    {!address.isDefault && (
+                      <button
+                        type="button"
+                        disabled={makeDefault.isPending}
+                        onClick={() => makeDefault.mutate(address)}
+                        className="inline-flex items-center gap-1.5 text-emmac-rose hover:text-emmac-berry"
+                      >
+                        <Check size={15} /> Make default
+                      </button>
+                    )}
                     <button
                       type="button"
-                      onClick={() => setDeleting(null)}
-                      className="font-semibold underline"
+                      onClick={() => {
+                        setDeleting(address.id);
+                        remove.reset();
+                      }}
+                      className="ml-auto inline-flex items-center gap-1.5 text-red-700"
                     >
-                      Keep address
-                    </button>
-                    <button
-                      type="button"
-                      disabled={remove.isPending}
-                      onClick={() => remove.mutate(address.id)}
-                      className="font-bold"
-                    >
-                      {remove.isPending ? "Removing..." : "Yes, remove"}
+                      <Trash2 size={15} /> Remove
                     </button>
                   </div>
-                </div>
-              )}
-            </article>
-          ))}
-        </div>
+                )}
+                {deleting === address.id && !compact && (
+                  <div className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-800">
+                    <p>Remove this address from your account?</p>
+                    {remove.isError && (
+                      <p role="alert" className="mt-1">
+                        {remove.error.message}
+                      </p>
+                    )}
+                    <div className="mt-3 flex gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setDeleting(null)}
+                        className="font-semibold underline"
+                      >
+                        Keep address
+                      </button>
+                      <button
+                        type="button"
+                        disabled={remove.isPending}
+                        onClick={() => remove.mutate(address.id)}
+                        className="font-bold"
+                      >
+                        {remove.isPending ? "Removing..." : "Yes, remove"}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </article>
+            ))}
+          </div>
+        </Skeleton>
       ) : (
         <div className="mt-6 rounded-xl border border-dashed border-emmac-line bg-emmac-pale/50 p-6 text-center">
           <MapPin size={24} className="mx-auto text-emmac-rose" />

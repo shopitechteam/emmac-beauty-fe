@@ -155,7 +155,8 @@ export function PaymentStatus({
         <CheckCircle2 size={22} aria-hidden />
         <div>
           <strong>Payment received</strong>
-          <p>
+          {/* Server and browser may space the time differently. */}
+          <p suppressHydrationWarning>
             {money(order.totals.total)} paid
             {payment.paidAt ? ` on ${dateTime.format(Date.parse(payment.paidAt))}` : ""}
             {payment.receipt ? ` · M-Pesa receipt ${payment.receipt}` : ""}
@@ -211,7 +212,9 @@ export function PaymentActivity({ order }: { order: Order }) {
       <ol>
         {events.map((event, index) => (
           <li key={`${event.at}-${index}`} className={`is-${event.type}`}>
-            <time dateTime={event.at}>{dateTime.format(Date.parse(event.at))}</time>
+            <time dateTime={event.at} suppressHydrationWarning>
+              {dateTime.format(Date.parse(event.at))}
+            </time>
             <span>{event.message}</span>
           </li>
         ))}

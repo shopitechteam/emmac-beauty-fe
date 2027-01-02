@@ -33,7 +33,7 @@ export function Footer() {
           <Link href="/shop">Shop all</Link>
           <Link href="/shop/skincare">Skincare</Link>
           <Link href="/shop/makeup">Makeup</Link>
-          <Link href="/routine">Find your routine</Link>
+          <Link href="/routine">Beauty Advisor</Link>
           <Link href="/about">Our story</Link>
         </div>
         <div>

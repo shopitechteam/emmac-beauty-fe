@@ -53,12 +53,36 @@
     font-size: 0;
   }
 
+  /* Pictures are swiped on phones; dots take the place of the arrows. */
   .pdp-stage-controls {
-    left: 8px;
-    right: 8px;
+    display: none;
   }
 
-  .pdp-stage-controls button,
+  .pdp-stage-dots {
+    position: absolute;
+    bottom: 12px;
+    left: 50%;
+    display: flex;
+    gap: 6px;
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
+
+  .pdp-stage-dots i {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: #6b263e47;
+    transition:
+      width 0.2s,
+      background-color 0.2s;
+  }
+
+  .pdp-stage-dots i.is-active {
+    width: 18px;
+    background: var(--berry);
+  }
+
   .pdp-lightbox-controls button,
   .pdp-lightbox-close {
     width: 44px;

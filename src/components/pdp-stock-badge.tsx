@@ -12,7 +12,7 @@ export function PdpStockBadge({ state, stock }: { state: StockState; stock: numb
     },
     out: {
       label: "Out of stock",
-      detail: "This option is currently unavailable.",
+      detail: "We can tell you the moment it is back.",
     },
     onRequest: {
       label: "Available on request",

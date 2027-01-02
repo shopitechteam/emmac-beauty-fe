@@ -3,6 +3,7 @@
 import Link from "next/link";
 import {
   ArrowRight,
+  Camera,
   History,
   MessageSquare,
   MessageSquarePlus,
@@ -11,14 +12,21 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { preparePhoto } from "@/lib/advisor-photo";
 import { LogoMark } from "@/components/logo";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   MAX_ROUTINE_QUESTION,
+  photoUrl,
   type AdvisorReply,
   type Audience,
   type Routine,
+  type RoutineChatSummary,
 } from "@/lib/routine-advisor";
+import { sampleChats, sampleTurns } from "@/lib/samples";
 import { useBrowserChatsAvailable, useRoutineChats } from "@/lib/routine-conversations";
+
+const photoQuestion = "What do you see in my photo, and what should I use?";
 
 const historyDate = new Intl.DateTimeFormat("en-KE", {
   day: "numeric",
@@ -30,7 +38,7 @@ function starterQuestions(audience?: Audience) {
   return [
     audience === "him" ? "Help me with beard care" : "Build me a simple skincare routine",
     "Find products for my skin type",
-    "Build a routine on a budget",
+    "Which vitamins help hair and nails?",
   ];
 }
 
@@ -46,6 +54,10 @@ export function RoutineChat({
   const [selection, setSelection] = useState(initialChat);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [photo, setPhoto] = useState<string>();
+  const [photoError, setPhotoError] = useState("");
+  const [preparing, setPreparing] = useState(false);
+  const photoInput = useRef<HTMLInputElement>(null);
   const id = useId();
   const log = useRef<HTMLDivElement>(null);
   const composer = useRef<HTMLInputElement>(null);
@@ -60,6 +72,7 @@ export function RoutineChat({
     latest,
     sending,
     send,
+    removePhoto,
     transfer,
     session,
     ready,
@@ -113,14 +126,31 @@ export function RoutineChat({
     if (!historyOpen) window.requestAnimationFrame(() => historyHeading.current?.focus());
   }
 
+  async function choosePhoto(file?: File) {
+    if (!file) return;
+    setPhotoError("");
+    setPreparing(true);
+    try {
+      setPhoto(await preparePhoto(file));
+      composer.current?.focus({ preventScroll: true });
+    } catch (error) {
+      setPhotoError(error instanceof Error ? error.message : "This photo couldn’t be used.");
+    } finally {
+      setPreparing(false);
+    }
+  }
+
   function submitQuestion(input: string) {
-    const text = input.trim();
+    const text = input.trim() || (photo ? photoQuestion : "");
     if (!text || blocked || (send.isPending && send.variables?.chatId === activeId)) return;
     const create = !activeId;
     const chatId = activeId ?? crypto.randomUUID();
+    const turnId = crypto.randomUUID();
+    setPhoto(undefined);
+    setPhotoError("");
     setDrafts((previous) => ({ ...previous, [draftKey]: "" }));
     if (create) select(chatId);
-    send.mutate({ chatId, turnId: crypto.randomUUID(), audience, text, create });
+    send.mutate({ chatId, turnId, audience, text, create, photo });
   }
 
   function retry() {
@@ -134,14 +164,30 @@ export function RoutineChat({
     submitQuestion(draft);
   }
 
+  const historyItem = (chat: RoutineChatSummary) => (
+    <li key={chat.id}>
+      <button
+        type="button"
+        onClick={() => select(chat.id)}
+        aria-current={activeId === chat.id ? "true" : undefined}
+      >
+        <MessageSquare size={16} aria-hidden />
+        <span className="min-w-0">
+          <strong>{chat.title}</strong>
+          <time dateTime={chat.updatedAt}>{historyDate.format(new Date(chat.updatedAt))}</time>
+        </span>
+      </button>
+    </li>
+  );
+
   return (
     <div className={`routine-chat ${onClose ? "is-widget" : "is-page"}`}>
       <div className="routine-chat-head">
         <LogoMark className="routine-avatar" />
         <div className="min-w-0 flex-1">
-          <strong className="truncate">Emmac Skin Guide</strong>
+          <strong className="truncate">Emmac Beauty Advisor</strong>
           <span className="truncate">
-            {typing ? "Thinking…" : (selectedTitle ?? "AI skincare assistant")}
+            {typing ? "Thinking…" : (selectedTitle ?? "AI beauty and health assistant")}
           </span>
         </div>
         <button
@@ -169,7 +215,7 @@ export function RoutineChat({
             type="button"
             onClick={onClose}
             className="routine-close"
-            aria-label="Close skin guide"
+            aria-label="Close Beauty Advisor"
           >
             <X size={19} aria-hidden />
           </button>
@@ -185,7 +231,6 @@ export function RoutineChat({
           <h2 ref={historyHeading} tabIndex={-1} id={`${id}-history-title`}>
             Chat history
           </h2>
-          {!ready && !historyError && <p role="status">Loading conversations…</p>}
           {historyError && (
             <div role="alert">
               <p>Chat history couldn’t load.</p>
@@ -199,35 +244,23 @@ export function RoutineChat({
             </div>
           )}
           {ready && chats.length === 0 && <p>Your conversations will appear here.</p>}
-          {chats.length > 0 && (
-            <ul className="routine-history-list">
-              {chats.map((chat) => (
-                <li key={chat.id}>
-                  <button
-                    type="button"
-                    onClick={() => select(chat.id)}
-                    aria-current={activeId === chat.id ? "true" : undefined}
-                  >
-                    <MessageSquare size={16} aria-hidden />
-                    <span className="min-w-0">
-                      <strong>{chat.title}</strong>
-                      <time dateTime={chat.updatedAt}>
-                        {historyDate.format(new Date(chat.updatedAt))}
-                      </time>
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+          {(chats.length > 0 || (!ready && !historyError)) && (
+            <Skeleton loading={!ready} label="Loading conversations">
+              <ul className="routine-history-list">
+                {(ready ? chats : sampleChats(4)).map(historyItem)}
+                {history.isFetchingNextPage && (
+                  <Skeleton label="Loading older chats">{sampleChats(2).map(historyItem)}</Skeleton>
+                )}
+              </ul>
+            </Skeleton>
           )}
-          {(history.hasNextPage || history.isFetchNextPageError) && (
+          {(history.hasNextPage || history.isFetchNextPageError) && !history.isFetchingNextPage && (
             <button
               type="button"
               className="routine-text-action"
-              disabled={history.isFetchingNextPage}
               onClick={() => void history.fetchNextPage()}
             >
-              {history.isFetchingNextPage ? "Loading…" : "Load older chats"}
+              Load older chats
             </button>
           )}
           {(legacyAvailable || headline?.hasGuestChats || headline?.signedIn === false) && (
@@ -296,12 +329,6 @@ export function RoutineChat({
                 </div>
               </div>
             )}
-            {!historyError &&
-              (!ready || (activeId && !conversation && !unsaved && !detailError)) && (
-                <div className="routine-welcome" role="status">
-                  Loading conversation…
-                </div>
-              )}
             {detailError && (
               <div className="routine-welcome" role="alert">
                 <h2>This conversation couldn’t open</h2>
@@ -323,23 +350,43 @@ export function RoutineChat({
                 </div>
               </div>
             )}
-            {ready && !activeId && (
-              <div className="routine-welcome">
-                <span className="routine-welcome-icon">
-                  <Sparkles size={27} aria-hidden />
-                </span>
-                <h2>What can I help you with?</h2>
-                <p>Ask about skincare, beard care, or finding products that fit your routine.</p>
-              </div>
+            {!historyError && !activeId && (
+              <Skeleton loading={!ready} label="Loading the Beauty Advisor">
+                <div className="routine-welcome">
+                  <span className="routine-welcome-icon">
+                    <Sparkles size={27} aria-hidden />
+                  </span>
+                  <h2>What can I help you with?</h2>
+                  <p>Ask anything about beauty and health, or which products to buy.</p>
+                </div>
+              </Skeleton>
+            )}
+            {!historyError && activeId && !conversation && !unsaved && !detailError && (
+              <Skeleton label="Loading conversation">
+                {sampleTurns.map((turn) => (
+                  <div key={turn.id} className="routine-turn">
+                    <p className="routine-bubble is-customer">{turn.text}</p>
+                    {turn.reply && <ReplyContent reply={turn.reply} />}
+                  </div>
+                ))}
+              </Skeleton>
             )}
             {conversation?.turns.map((turn) => (
               <div key={turn.id} className="routine-turn">
+                {turn.photo && activeId && (
+                  <SentPhoto
+                    src={photoUrl(activeId, turn.id)}
+                    deleting={removePhoto.isPending}
+                    onDelete={() => removePhoto.mutate({ chatId: activeId, turnId: turn.id })}
+                  />
+                )}
                 <p className="routine-bubble is-customer whitespace-pre-wrap wrap-anywhere">
                   {turn.text}
                 </p>
                 {turn.reply && <ReplyContent reply={turn.reply} />}
               </div>
             ))}
+            {unsaved?.photo && <SentPhoto src={unsaved.photo} />}
             {unsaved && (
               <p className="routine-bubble is-customer whitespace-pre-wrap wrap-anywhere">
                 {unsaved.text}
@@ -370,37 +417,128 @@ export function RoutineChat({
             )}
           </div>
 
-          {suggestions.length > 0 && ready && !blocked && (
-            <div className="routine-choices" aria-label="Suggested questions">
-              {suggestions.map((suggestion) => (
-                <button key={suggestion} type="button" onClick={() => submitQuestion(suggestion)}>
-                  {suggestion}
-                </button>
-              ))}
-            </div>
+          {suggestions.length > 0 && !photo && !historyError && (!ready || !blocked) && (
+            <Skeleton loading={!ready} label="">
+              <div className="routine-choices" aria-label="Suggested questions">
+                {!activeId && !photo && (
+                  <button type="button" onClick={() => photoInput.current?.click()}>
+                    <Camera size={16} aria-hidden className="mr-1.5 -mt-0.5 inline" />
+                    Check my skin from a photo
+                  </button>
+                )}
+                {suggestions.map((suggestion) => (
+                  <button key={suggestion} type="button" onClick={() => submitQuestion(suggestion)}>
+                    {suggestion}
+                  </button>
+                ))}
+              </div>
+            </Skeleton>
           )}
 
           <form className="routine-compose" onSubmit={submit}>
             <label htmlFor={id} className="sr-only">
               Your question
             </label>
+            {photo && (
+              <div className="routine-photo-preview">
+                {/* eslint-disable-next-line @next/next/no-img-element -- held in memory, not served */}
+                <img src={photo} alt="Your photo, ready to send" />
+                <p>
+                  Saved in your chat and sent to our AI provider to answer you. You can delete it
+                  any time. Daylight without a filter or makeup works best.
+                </p>
+                <button type="button" aria-label="Remove photo" onClick={() => setPhoto(undefined)}>
+                  <X size={17} aria-hidden />
+                </button>
+              </div>
+            )}
+            {photoError && (
+              <p role="alert" className="form-error">
+                {photoError}
+              </p>
+            )}
+            <input
+              ref={photoInput}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              tabIndex={-1}
+              aria-label="Choose a photo"
+              onChange={(event) => {
+                void choosePhoto(event.target.files?.[0]);
+                event.target.value = "";
+              }}
+            />
+            <button
+              type="button"
+              className="routine-photo-button"
+              aria-label={photo ? "Change photo" : "Add a photo"}
+              disabled={blocked || preparing}
+              onClick={() => photoInput.current?.click()}
+            >
+              <Camera size={20} aria-hidden />
+            </button>
             <input
               ref={composer}
               id={id}
               value={draft}
               onChange={(event) => setDrafts({ ...drafts, [draftKey]: event.target.value })}
-              placeholder="Ask the Skin Guide…"
+              placeholder={photo ? "Add a question (optional)" : "Ask the Beauty Advisor…"}
               autoComplete="off"
               maxLength={MAX_ROUTINE_QUESTION}
               disabled={!ready}
             />
-            <button type="submit" aria-label="Send question" disabled={blocked || !draft.trim()}>
+            <button
+              type="submit"
+              aria-label="Send question"
+              disabled={blocked || preparing || !(draft.trim() || photo)}
+            >
               <SendHorizontal size={19} aria-hidden />
             </button>
+            <p className="routine-note">
+              AI can make mistakes. For a health concern, see a doctor or pharmacist.
+            </p>
           </form>
         </div>
       </div>
     </div>
+  );
+}
+
+function SentPhoto({
+  src,
+  deleting,
+  onDelete,
+}: {
+  src: string;
+  deleting?: boolean;
+  /** Missing while the photo is still being saved. */
+  onDelete?: () => void;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  return (
+    <figure className="routine-sent-photo">
+      {/* eslint-disable-next-line @next/next/no-img-element -- private: it must skip the shared image cache */}
+      <img src={src} alt="The photo you sent" />
+      {onDelete && (
+        <figcaption>
+          {confirming ? (
+            <>
+              <button type="button" disabled={deleting} onClick={onDelete}>
+                {deleting ? "Deleting…" : "Delete for good"}
+              </button>
+              <button type="button" onClick={() => setConfirming(false)}>
+                Keep
+              </button>
+            </>
+          ) : (
+            <button type="button" onClick={() => setConfirming(true)}>
+              Delete photo
+            </button>
+          )}
+        </figcaption>
+      )}
+    </figure>
   );
 }
 

@@ -77,6 +77,9 @@
   color: var(--berry);
   pointer-events: auto;
 }
+.pdp-stage-dots {
+  display: none;
+}
 .pdp-thumbnails {
   display: flex;
   gap: 10px;
@@ -1203,8 +1206,8 @@
     grid-column: 2;
   }
 }
-.pdp-stage > video,
-.pdp-lightbox-image > video {
+.pdp-stage video,
+.pdp-lightbox-image video {
   width: 100%;
   height: 100%;
   object-fit: contain;
@@ -1523,61 +1526,6 @@
 }
 .shop-rework .browse-layout {
   scroll-margin-top: 22px;
-}
-/* Four bouncing dots while the next page of products loads. */
-.shop-loader {
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 8px;
-  height: 48px;
-  margin-top: 42px;
-  padding-bottom: 12px;
-}
-.shop-loader i {
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
-  background: var(--berry);
-  animation: shop-loader-bounce 1.1s infinite;
-}
-.shop-loader i:nth-of-type(2) {
-  background: var(--rose);
-  animation-delay: 0.13s;
-}
-.shop-loader i:nth-of-type(3) {
-  background: var(--pink);
-  animation-delay: 0.26s;
-}
-.shop-loader i:nth-of-type(4) {
-  background: #e3a3b5;
-  animation-delay: 0.39s;
-}
-/* Eases out on the way up and in on the way down, with a small squash on landing. */
-@keyframes shop-loader-bounce {
-  0%,
-  60%,
-  100% {
-    transform: none;
-    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
-  }
-  25% {
-    transform: translateY(-20px);
-    animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.3);
-  }
-  50% {
-    transform: translateY(1px) scale(1.15, 0.85);
-  }
-}
-@keyframes shop-loader-fade {
-  50% {
-    opacity: 0.35;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .shop-loader i {
-    animation-name: shop-loader-fade;
-  }
 }
 .shop-end {
   margin: 42px 0 0;

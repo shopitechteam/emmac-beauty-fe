@@ -9,13 +9,17 @@ import {
   Check,
   CheckCircle2,
   Clock3,
+  Download,
   MapPin,
   PackageCheck,
+  Store,
   Truck,
   XCircle,
 } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
 import { apiRequest } from "@/lib/client-api";
-import { money } from "@/lib/site";
+import { sampleOrder } from "@/lib/samples";
+import { money, receiptHref } from "@/lib/site";
 import type { Order } from "@/lib/types";
 import { PaymentActivity, PaymentStatus, paymentPollInterval } from "@/components/order-payment";
 
@@ -27,7 +31,8 @@ function heading(order: Order) {
     return "Confirm your M-Pesa payment";
   if (order.payment.status === "needs_review") return "We are checking your payment";
   if (order.status === "delivered") return "Your order was delivered";
-  if (order.status === "shipped") return "Your order is on its way";
+  if (order.status === "shipped")
+    return order.delivery.isPickup ? "Your order is ready to collect" : "Your order is on its way";
   if (order.payment.method === "cod") return "Your order is placed";
   return "Your payment is confirmed";
 }
@@ -44,15 +49,12 @@ export default function OrderPage() {
   const { reference } = useParams<{ reference: string }>();
   const client = useQueryClient();
   const [cancelOpen, setCancelOpen] = useState(false);
-  const {
-    data: order,
-    isPending,
-    isError,
-  } = useQuery({
+  const { data, isPending, isError } = useQuery({
     queryKey: ["order", reference],
     queryFn: () => apiRequest<Order>(`orders/${encodeURIComponent(reference)}`),
     refetchInterval: (query) => paymentPollInterval(query.state.data),
   });
+  const order = data ?? (isPending ? sampleOrder : undefined);
   const verify = useMutation({
     mutationFn: () =>
       apiRequest<Order>(`orders/${encodeURIComponent(reference)}/payment/verify`, {
@@ -93,9 +95,7 @@ export default function OrderPage() {
           : 0;
   return (
     <div className="container flow-page order-flow-page">
-      {isPending ? (
-        <p className="loading-line">Finding your order...</p>
-      ) : isError || !order ? (
+      {(isError && !data) || !order ? (
         <div className="empty-state">
           <h2>We could not find this order.</h2>
           <Link href="/account" className="button button-dark">
@@ -103,7 +103,7 @@ export default function OrderPage() {
           </Link>
         </div>
       ) : (
-        <>
+        <Skeleton loading={isPending} label="Loading your order">
           <div className="order-confirm-header">
             <span className="order-confirm-icon" aria-hidden="true">
               <HeaderIcon order={order} />
@@ -181,8 +181,14 @@ export default function OrderPage() {
                     {[
                       { label: "Order placed", icon: Check },
                       { label: "Preparing your order", icon: PackageCheck },
-                      { label: "On its way", icon: Truck },
-                      { label: "Delivered", icon: CheckCircle2 },
+                      {
+                        label: order.delivery.isPickup ? "Ready to collect" : "On its way",
+                        icon: order.delivery.isPickup ? Store : Truck,
+                      },
+                      {
+                        label: order.delivery.isPickup ? "Collected" : "Delivered",
+                        icon: CheckCircle2,
+                      },
                     ].map(({ label, icon: Icon }, index) => (
                       <li
                         key={label}
@@ -196,7 +202,13 @@ export default function OrderPage() {
                           <strong>{label}</strong>
                           {index === 0 && <small>We received your order.</small>}
                           {index === 1 && <small>Your items are being prepared.</small>}
-                          {index === 2 && <small>Delivery is in progress.</small>}
+                          {index === 2 && (
+                            <small>
+                              {order.delivery.isPickup
+                                ? "Collect it from our shop."
+                                : "Delivery is in progress."}
+                            </small>
+                          )}
                           {index === 3 && <small>Enjoy your Emmac finds.</small>}
                         </div>
                       </li>
@@ -323,12 +335,24 @@ export default function OrderPage() {
                   <strong>−{money(refunded)}</strong>
                 </div>
               )}
+              {order.document && (
+                // A plain link: the proxy answers with a file, not a page.
+                <a
+                  href={receiptHref(order.reference)}
+                  className="button button-dark full-width mb-2.5"
+                >
+                  <Download size={17} aria-hidden="true" />
+                  {order.document === "receipt"
+                    ? "Download receipt"
+                    : "Download order confirmation"}
+                </a>
+              )}
               <Link href="/shop" className="button button-outline full-width">
                 Continue shopping <ArrowRight size={17} />
               </Link>
             </aside>
           </div>
-        </>
+        </Skeleton>
       )}
     </div>
   );

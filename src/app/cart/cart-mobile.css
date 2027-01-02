@@ -154,13 +154,13 @@
     display: none;
   }
 
-  /* An empty bag fills the screen below the 54px app bar. */
+  /* An empty bag fills the screen between the 54px app bar and the tab bar. */
   .cart-page:has(.empty-state) {
-    padding-bottom: env(safe-area-inset-bottom);
+    padding-bottom: 0;
   }
 
   .cart-page .empty-state {
-    min-height: calc(100dvh - 54px - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    min-height: calc(100dvh - 54px - 16px - env(safe-area-inset-top) - var(--tabs-height));
     /* Sits slightly above the middle, where it looks centred. */
     padding: 0 8px 12vh;
     border: 0;

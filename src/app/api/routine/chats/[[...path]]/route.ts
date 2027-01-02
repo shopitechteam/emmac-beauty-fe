@@ -1,8 +1,10 @@
+import { MAX_PHOTO_LENGTH } from "@/lib/advisor-photo";
 import { fromStorefront, privateHeaders, readBody, routineStorage } from "../../storage";
 
 const id = "[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}";
 const chatPath = new RegExp(`^/${id}$`);
 const turnPath = new RegExp(`^/${id}/turns/[a-z0-9-]{1,40}$`);
+const photoPath = new RegExp(`^/${id}/turns/[a-z0-9-]{1,40}/photo$`);
 const importPath = new RegExp(`^/${id}/import$`);
 
 function failure(status: number, message: string, code = "CHAT_REQUEST_FAILED") {
@@ -17,7 +19,8 @@ async function proxy(request: Request, context: { params: Promise<{ path?: strin
   const route = path?.length ? `/${path.join("/")}` : "";
   const method = request.method;
   const allowed =
-    (method === "GET" && (route === "" || chatPath.test(route))) ||
+    (method === "GET" && (route === "" || chatPath.test(route) || photoPath.test(route))) ||
+    (method === "DELETE" && photoPath.test(route)) ||
     (method === "PUT" && turnPath.test(route)) ||
     (method === "POST" && (route === "/claim" || importPath.test(route)));
   if (!allowed) return failure(404, "Conversation route not found");
@@ -31,16 +34,19 @@ async function proxy(request: Request, context: { params: Promise<{ path?: strin
       if (!request.headers.get("content-type")?.startsWith("application/json")) {
         return failure(415, "Send a JSON conversation.");
       }
-      body = await readBody(request, importPath.test(route) ? 850_000 : 8_192);
+      body = await readBody(request, importPath.test(route) ? 850_000 : MAX_PHOTO_LENGTH + 8_192);
       if (body === undefined) return failure(413, "This conversation is too large to send.");
     }
     const upstream = await storage(route + query, method, body);
     const retryAfter = upstream.headers.get("Retry-After");
-    return new Response(await upstream.text(), {
+    const photo = method === "GET" && photoPath.test(route) && upstream.ok;
+    return new Response(await upstream.arrayBuffer(), {
       status: upstream.status,
       headers: {
-        ...privateHeaders,
-        "Content-Type": "application/json",
+        // A photo never changes, so this browser may keep it for a while.
+        ...(photo ? { "Cache-Control": "private, max-age=3600", Vary: "Cookie" } : privateHeaders),
+        "Content-Type": photo ? "image/jpeg" : "application/json",
+        "X-Content-Type-Options": "nosniff",
         ...(retryAfter ? { "Retry-After": retryAfter } : {}),
       },
     });
@@ -49,4 +55,4 @@ async function proxy(request: Request, context: { params: Promise<{ path?: strin
   }
 }
 
-export { proxy as GET, proxy as PUT, proxy as POST };
+export { proxy as GET, proxy as PUT, proxy as POST, proxy as DELETE };

@@ -12,8 +12,10 @@ import {
   type AddressDraft,
 } from "@/components/checkout-address";
 import { MobileAppBar } from "@/components/mobile-app-bar";
+import { Skeleton } from "@/components/ui/skeleton";
 import { apiRequest, getSession, ApiError } from "@/lib/client-api";
 import { returnTo } from "@/lib/history";
+import { sampleAddresses, sampleCart, sampleDelivery } from "@/lib/samples";
 import { money } from "@/lib/site";
 import type { AccountUser, Cart, DeliveryOption, Order, SavedAddress } from "@/lib/types";
 
@@ -39,7 +41,7 @@ export default function CheckoutPage() {
     window.scrollTo({ top: 0, behavior: "instant" });
   }, [step]);
   const {
-    data: cart,
+    data: savedCart,
     isPending: cartPending,
     isError: cartError,
   } = useQuery({ queryKey: ["cart"], queryFn: () => apiRequest<Cart>("cart") });
@@ -49,18 +51,22 @@ export default function CheckoutPage() {
     retry: false,
   });
   const {
-    data: delivery,
+    data: deliveryData,
     isPending: deliveryPending,
     isError: deliveryError,
   } = useQuery({
     queryKey: ["delivery-options"],
     queryFn: () => apiRequest<{ options: DeliveryOption[] }>("delivery-options"),
   });
-  const { data: savedAddresses = [], isLoading: addressesLoading } = useQuery({
+  const { data: addressBook = [], isLoading: addressesLoading } = useQuery({
     queryKey: ["addresses"],
     queryFn: () => apiRequest<SavedAddress[]>("auth/addresses"),
     enabled: Boolean(me?.id),
   });
+  const loading = checkingAccount || cartPending || deliveryPending || addressesLoading;
+  const cart = loading ? sampleCart : savedCart;
+  const delivery = loading ? { options: sampleDelivery } : deliveryData;
+  const savedAddresses = loading ? sampleAddresses.slice(0, 1) : addressBook;
   const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
   const [option, setOption] = useState("");
   const [chosenMethod, setMethod] = useState<"mpesa" | "cod">("mpesa");
@@ -212,9 +218,7 @@ export default function CheckoutPage() {
           <LockKeyhole size={16} /> Secure checkout
         </span>
       </div>
-      {checkingAccount || cartPending || deliveryPending || addressesLoading ? (
-        <p className="loading-line">Preparing your checkout...</p>
-      ) : !me ? (
+      {!loading && !me ? (
         <div className="empty-state">
           <h2>Sign in to finish your order.</h2>
           <p>Your bag will be here when you return.</p>
@@ -222,7 +226,7 @@ export default function CheckoutPage() {
             Sign in or create account
           </Link>
         </div>
-      ) : cartError || deliveryError ? (
+      ) : !loading && (cartError || deliveryError) ? (
         <div className="empty-state">
           <h2>Checkout is unavailable just now.</h2>
           <p>Please try again in a moment.</p>
@@ -246,7 +250,7 @@ export default function CheckoutPage() {
           </Link>
         </div>
       ) : (
-        <>
+        <Skeleton loading={loading} label="Preparing your checkout">
           <div
             className="checkout-steps"
             ref={progress}
@@ -539,7 +543,7 @@ export default function CheckoutPage() {
               <p>Prices shown in Kenyan shillings. Your order is placed after review.</p>
             </aside>
           </div>
-        </>
+        </Skeleton>
       )}
     </div>
   );
